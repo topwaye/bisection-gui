@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="bisection.vcxproj" Id="7fcdf7dc-2294-447d-a20f-ab1bd8e52b91" />
+</Solution>
