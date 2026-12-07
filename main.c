@@ -92,10 +92,12 @@ static void print_banner ( int group )
     printf ( "***********************************************************************************************************************\n" );
     printf ( "the English formula about how our brains construct sentences, called Bisection, is shown below:\n" );
     printf ( "\n" );
-    printf ( "  +-----+-----+\n" );
-    printf ( "  |     |  @  |\n" );
-    printf ( "  | C O |  S  |\n" );
-    printf ( "  +-----+-----+\n" );
+    printf ( "                 @\n" );
+    printf ( "  +-------+  +-------+\n" );
+    printf ( "  | +---+ |  |       |\n" );
+    printf ( "  |C| O | |  |   S   |\n" );
+    printf ( "  | +---+ |  |       |\n" );
+    printf ( "  +-------+  +-------+\n" );
     printf ( "\n" );
     printf ( " S: a subject.\n" );
     printf ( " C: a complement, which can be a verb, preposition, adjective, or noun, overlaid with break syllables, like 'do/don't'.\n" );
