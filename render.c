@@ -18,7 +18,7 @@
  * which means 'do' is false. ( which means the opposite of 'do' is true. for example, if 'red' is false, then the opposite,
  * 'not red', is true. )
  *
- * negation marks a value as false with a negation marker, that is, it turns a value into its opposite meaning to flip a value.
+ * negation flips a value by marking the value as false with a negation marker to turn the value into its opposite meaning.
  *
  * note: a predicate can express a complete meaning on its own without the help of other words. in English, there are only 2 predicates,
  *       'do' and 'be', which have already degenerated into break syllables, so we no longer use the predicate concept. instead, we use
