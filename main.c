@@ -16,7 +16,9 @@
  *
  * 'do' is a predicate that has degenerated into a break syllable overlaid onto a subject. 'don't' is the negation of 'do',
  * which means 'do' is false. ( which means the opposite of 'do' is true. for example, if 'red' is false, then the opposite,
- * 'not red', is true. ) in other words, a negation marks a false value. ( the truth value is the opposite of the false value. )
+ * 'not red', is true. )
+ *
+ * negation marks a value as false with a negation marker, that is, it turns a value into its opposite meaning to flip a value.
  *
  * note: a predicate can express a complete meaning on its own without the help of other words. in English, there are only 2 predicates,
  *       'do' and 'be', which have already degenerated into break syllables, so we no longer use the predicate concept. instead, we use
@@ -98,6 +100,8 @@ static void print_banner ( int group )
     printf ( " S: a subject.\n" );
     printf ( " C: a complement, which can be a verb, preposition, adjective, or noun, overlaid with break syllables, like 'do/don't'.\n" );
     printf ( " O: an object.\n" );
+    printf ( "                                       @\n" );
+    printf ( " usage: always consider CO first, then S.\n" );
     printf ( "\n" );
     printf ( "copyright (C) 2026.12.7 TOP WAYE topwaye@hotmail.com\n" );
     printf ( "***********************************************************************************************************************\n" );
