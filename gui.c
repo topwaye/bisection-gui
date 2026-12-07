@@ -100,6 +100,7 @@
 #define NODE_HEIGHT            44
 #define NODE_COLUMN_STEP       184
 #define NODE_ROW_STEP          70
+#define CARD_STRIDE            64
 
 enum edge_kind
 {
@@ -148,6 +149,14 @@ struct sentence_item
     int overflow;
 };
 
+struct gui_layout
+{
+    RECT left_panel;
+    RECT right_panel;
+    RECT list_viewport;
+    RECT graph_viewport;
+};
+
 static struct sentence_item sentence_items [ MAX_GROUPS ] [ MAX_SENTENCES ];
 static int sentence_counts [ MAX_GROUPS ];
 static int active_group;
@@ -156,6 +165,9 @@ static int list_scroll;
 static int graph_scroll_x;
 static int graph_scroll_y;
 static int capture_group;
+static int hovered_group = -1;
+static int hovered_sentence = -1;
+static int tracking_mouse;
 static int dropped_sentences [ MAX_GROUPS ];
 static struct sentence_item * capturing_item;
 static HWND main_window;
@@ -163,6 +175,101 @@ static HFONT title_font;
 static HFONT body_font;
 static HFONT small_font;
 static HFONT mono_font;
+static HPEN edge_pens [ 4 ];
+static UINT ui_dpi = 96;
+
+static int scale_ui ( int value )
+{
+    return MulDiv ( value, ui_dpi, 96 );
+}
+
+static int clamp ( int value, int minimum, int maximum );
+
+static void get_layout ( const RECT * client, struct gui_layout * layout )
+{
+    int width = client -> right - client -> left;
+    int height = client -> bottom - client -> top;
+    int left = scale_ui ( 20 );
+    int gap = scale_ui ( 14 );
+    int right_margin = scale_ui ( 20 );
+    int left_width = width * 36 / 100;
+    int maximum_left_width = width - left - gap - right_margin - scale_ui ( 420 );
+
+    left_width = clamp ( left_width, scale_ui ( 240 ), maximum_left_width );
+    layout -> left_panel.left = left;
+    layout -> left_panel.top = scale_ui ( PANEL_TOP );
+    layout -> left_panel.right = left + left_width;
+    layout -> left_panel.bottom = height - scale_ui ( 20 );
+    layout -> right_panel.left = layout -> left_panel.right + gap;
+    layout -> right_panel.top = layout -> left_panel.top;
+    layout -> right_panel.right = width - right_margin;
+    layout -> right_panel.bottom = layout -> left_panel.bottom;
+    layout -> list_viewport.left = layout -> left_panel.left + 1;
+    layout -> list_viewport.top = scale_ui ( LIST_TOP );
+    layout -> list_viewport.right = layout -> left_panel.right - 1;
+    layout -> list_viewport.bottom = layout -> left_panel.bottom - scale_ui ( 12 );
+    layout -> graph_viewport.left = layout -> right_panel.left + scale_ui ( 14 );
+    layout -> graph_viewport.top = scale_ui ( GRAPH_TOP );
+    layout -> graph_viewport.right = layout -> right_panel.right - scale_ui ( 14 );
+    layout -> graph_viewport.bottom = layout -> right_panel.bottom - scale_ui ( 14 );
+}
+
+static int clamp ( int value, int minimum, int maximum )
+{
+    if ( maximum < minimum )
+        maximum = minimum;
+    if ( value < minimum )
+        return minimum;
+    if ( value > maximum )
+        return maximum;
+    return value;
+}
+
+static void get_graph_scroll_limits ( const struct sentence_item * item, const RECT * viewport,
+                                      int * maximum_x, int * maximum_y )
+{
+    int content_right = scale_ui ( 24 );
+    int content_bottom = scale_ui ( 22 );
+    int i;
+
+    for ( i = 0; i < item -> node_count; i ++ )
+    {
+        const struct graph_node * node = & item -> nodes [ i ];
+        int right = scale_ui ( 24 ) + node -> column * scale_ui ( NODE_COLUMN_STEP ) + scale_ui ( NODE_WIDTH );
+        int bottom = scale_ui ( 22 ) + node -> row * scale_ui ( NODE_ROW_STEP ) + scale_ui ( NODE_HEIGHT );
+
+        if ( right > content_right ) content_right = right;
+        if ( bottom > content_bottom ) content_bottom = bottom;
+    }
+
+    * maximum_x = content_right - ( viewport -> right - viewport -> left - scale_ui ( 24 ) );
+    * maximum_y = content_bottom - ( viewport -> bottom - viewport -> top - scale_ui ( 22 ) );
+    if ( * maximum_x < 0 ) * maximum_x = 0;
+    if ( * maximum_y < 0 ) * maximum_y = 0;
+}
+
+static void clamp_scroll_positions ( HWND window )
+{
+    RECT client;
+    struct gui_layout layout;
+    int viewport_height;
+    int content_height;
+    int maximum_x = 0;
+    int maximum_y = 0;
+
+    GetClientRect ( window, & client );
+    get_layout ( & client, & layout );
+    viewport_height = layout.list_viewport.bottom - layout.list_viewport.top;
+    content_height = sentence_counts [ active_group ] * scale_ui ( CARD_STRIDE );
+    list_scroll = clamp ( list_scroll, 0,
+                          content_height > viewport_height ? content_height - viewport_height : 0 );
+
+    if ( sentence_counts [ active_group ] )
+        get_graph_scroll_limits ( & sentence_items [ active_group ] [ selected_sentence ],
+                                  & layout.graph_viewport, & maximum_x, & maximum_y );
+    graph_scroll_x = clamp ( graph_scroll_x, 0, maximum_x );
+    graph_scroll_y = clamp ( graph_scroll_y, 0, maximum_y );
+}
 
 static int find_node ( const struct sentence_item * item, const struct en_word * source )
 {
@@ -412,11 +519,16 @@ static void set_color ( HDC dc, COLORREF color )
     SetBkMode ( dc, TRANSPARENT );
 }
 
+static COLORREF edge_color ( enum edge_kind kind );
+
 static void fill_rect ( HDC dc, const RECT * rect, COLORREF color )
 {
-    HBRUSH brush = CreateSolidBrush ( color );
-    FillRect ( dc, rect, brush );
-    DeleteObject ( brush );
+    HBRUSH brush = ( HBRUSH ) GetStockObject ( DC_BRUSH );
+    if ( brush )
+    {
+        SetDCBrushColor ( dc, color );
+        FillRect ( dc, rect, brush );
+    }
 }
 
 static void draw_text ( HDC dc, const char * text, RECT rect, COLORREF color, HFONT font, UINT flags )
@@ -429,12 +541,37 @@ static void draw_text ( HDC dc, const char * text, RECT rect, COLORREF color, HF
 
 static void draw_line ( HDC dc, int x1, int y1, int x2, int y2, COLORREF color, int width )
 {
-    HPEN pen = CreatePen ( PS_SOLID, width, color );
-    HPEN previous = ( HPEN ) SelectObject ( dc, pen );
+    HPEN pen = NULL;
+    HPEN previous;
+    int owned = 0;
+    int i;
+
+    for ( i = 0; i < 4; i ++ )
+        if ( color == edge_color ( ( enum edge_kind ) i ) && width == scale_ui ( 2 ) )
+        {
+            pen = edge_pens [ i ];
+            break;
+        }
+    if ( ! pen )
+    {
+        pen = CreatePen ( PS_SOLID, width, color );
+        owned = 1;
+    }
+    if ( ! pen )
+        return;
+
+    previous = ( HPEN ) SelectObject ( dc, pen );
+    if ( ! previous || previous == ( HPEN ) HGDI_ERROR )
+    {
+        if ( owned )
+            DeleteObject ( pen );
+        return;
+    }
     MoveToEx ( dc, x1, y1, NULL );
     LineTo ( dc, x2, y2 );
     SelectObject ( dc, previous );
-    DeleteObject ( pen );
+    if ( owned )
+        DeleteObject ( pen );
 }
 
 static COLORREF edge_color ( enum edge_kind kind )
@@ -448,24 +585,72 @@ static COLORREF edge_color ( enum edge_kind kind )
     }
 }
 
+static void draw_legend_item ( HDC dc, int x, int y, enum edge_kind kind,
+                               const char * label, int label_width )
+{
+    draw_line ( dc, x, y + scale_ui ( 7 ), x + scale_ui ( 18 ), y + scale_ui ( 7 ),
+                edge_color ( kind ), scale_ui ( 2 ) );
+    draw_text ( dc, label,
+                ( RECT ) { x + scale_ui ( 23 ), y - scale_ui ( 4 ),
+                           x + scale_ui ( 23 + label_width ), y + scale_ui ( 18 ) },
+                RGB ( 148, 163, 184 ), small_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
+}
+
 static void draw_group_tabs ( HDC dc )
 {
     int group;
-    int x = 26;
-    int y = 82;
-    int tab_width = 132;
-    int tab_height = 34;
+    int x = scale_ui ( 26 );
+    int y = scale_ui ( 82 );
+    int tab_width = scale_ui ( 132 );
+    int tab_height = scale_ui ( 34 );
 
     for ( group = 0; group < group_count ( ); group ++ )
     {
         RECT rect = { x, y, x + tab_width, y + tab_height };
         char label [ 32 ];
 
-        fill_rect ( dc, & rect, group == active_group ? RGB ( 37, 99, 235 ) : RGB ( 30, 41, 59 ) );
+        fill_rect ( dc, & rect, group == active_group ? RGB ( 37, 99, 235 ) :
+                    group == hovered_group ? RGB ( 51, 65, 85 ) : RGB ( 30, 41, 59 ) );
         sprintf_s ( label, sizeof ( label ), "GROUP %d", group );
         draw_text ( dc, label, rect, RGB ( 241, 245, 249 ), body_font, DT_CENTER | DT_VCENTER | DT_SINGLELINE );
-        x += tab_width + 10;
+        x += tab_width + scale_ui ( 10 );
     }
+}
+
+static int group_at_point ( int x, int y )
+{
+    int group;
+    int tab = scale_ui ( 26 );
+
+    if ( y < scale_ui ( 82 ) || y >= scale_ui ( 116 ) )
+        return -1;
+
+    for ( group = 0; group < group_count ( ); group ++ )
+    {
+        if ( x >= tab && x < tab + scale_ui ( 132 ) )
+            return group;
+        tab += scale_ui ( 142 );
+    }
+
+    return -1;
+}
+
+static int sentence_at_point ( POINT point, const struct gui_layout * layout )
+{
+    int row_offset;
+    int index;
+
+    if ( point.x < layout -> list_viewport.left || point.x >= layout -> list_viewport.right ||
+         point.y < layout -> list_viewport.top || point.y >= layout -> list_viewport.bottom )
+        return -1;
+
+    row_offset = point.y - scale_ui ( LIST_TOP ) + list_scroll;
+    index = row_offset / scale_ui ( CARD_STRIDE );
+    if ( row_offset % scale_ui ( CARD_STRIDE ) >= scale_ui ( 56 ) ||
+         index < 0 || index >= sentence_counts [ active_group ] )
+        return -1;
+
+    return index;
 }
 
 static void format_node_label ( const struct graph_node * node, int number, char * label, size_t capacity )
@@ -510,59 +695,77 @@ static void format_node_label ( const struct graph_node * node, int number, char
 static void draw_sentence_list ( HDC dc, RECT panel, int left_width )
 {
     int i;
-    int x = panel.left + 14;
-    int card_width = left_width - 28;
-    int y = LIST_TOP - list_scroll;
+    int x = panel.left + scale_ui ( 14 );
+    int card_width = left_width - scale_ui ( 28 );
+    int y = scale_ui ( LIST_TOP ) - list_scroll;
     int saved_dc;
     char count_text [ 64 ];
 
     sprintf_s ( count_text, sizeof ( count_text ), "%d generated sentence%s",
                 sentence_counts [ active_group ],
                 sentence_counts [ active_group ] == 1 ? "" : "s" );
-    draw_text ( dc, "Generated sentences", ( RECT ) { x, panel.top + 17, panel.right - 12, panel.top + 42 },
+    draw_text ( dc, "Generated sentences", ( RECT ) { x, panel.top + scale_ui ( 17 ), panel.right - scale_ui ( 12 ), panel.top + scale_ui ( 42 ) },
                 RGB ( 241, 245, 249 ), body_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
-    draw_text ( dc, count_text, ( RECT ) { x, panel.top + 43, panel.right - 12, panel.top + 64 },
+    draw_text ( dc, count_text, ( RECT ) { x, panel.top + scale_ui ( 43 ), panel.right - scale_ui ( 12 ), panel.top + scale_ui ( 64 ) },
                 RGB ( 148, 163, 184 ), small_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
 
     saved_dc = SaveDC ( dc );
-    IntersectClipRect ( dc, panel.left + 1, LIST_TOP, panel.right - 1, panel.bottom - 12 );
+    IntersectClipRect ( dc, panel.left + 1, scale_ui ( LIST_TOP ), panel.right - 1, panel.bottom - scale_ui ( 12 ) );
     for ( i = 0; i < sentence_counts [ active_group ]; i ++ )
     {
-        RECT card = { x, y, x + card_width, y + 56 };
-        RECT number_rect = { x + 12, y + 8, x + 43, y + 48 };
-        RECT text_rect = { x + 50, y + 7, x + card_width - 10, y + 50 };
+        RECT card = { x, y, x + card_width, y + scale_ui ( 56 ) };
+        RECT number_rect = { x + scale_ui ( 12 ), y + scale_ui ( 8 ), x + scale_ui ( 43 ), y + scale_ui ( 48 ) };
+        RECT text_rect = { x + scale_ui ( 50 ), y + scale_ui ( 7 ), x + card_width - scale_ui ( 10 ), y + scale_ui ( 50 ) };
         char number [ 16 ];
 
-        fill_rect ( dc, & card, i == selected_sentence ? RGB ( 30, 58, 95 ) : RGB ( 30, 41, 59 ) );
+        fill_rect ( dc, & card, i == selected_sentence ? RGB ( 30, 58, 95 ) :
+                    i == hovered_sentence ? RGB ( 51, 65, 85 ) : RGB ( 30, 41, 59 ) );
         sprintf_s ( number, sizeof ( number ), "%02d", i + 1 );
         draw_text ( dc, number, number_rect, RGB ( 96, 165, 250 ), mono_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
         draw_text ( dc, sentence_items [ active_group ] [ i ].text, text_rect,
                     RGB ( 226, 232, 240 ), body_font, DT_LEFT | DT_VCENTER | DT_WORDBREAK | DT_END_ELLIPSIS );
-        y += 64;
+        y += scale_ui ( CARD_STRIDE );
     }
     RestoreDC ( dc, saved_dc );
 
     if ( ! sentence_counts [ active_group ] )
         draw_text ( dc, "No generated sentences in this group.",
-                    ( RECT ) { x, LIST_TOP + 10, panel.right - 10, LIST_TOP + 48 },
+                    ( RECT ) { x, scale_ui ( LIST_TOP + 10 ), panel.right - scale_ui ( 10 ), scale_ui ( LIST_TOP + 48 ) },
                     RGB ( 148, 163, 184 ), small_font, DT_LEFT | DT_WORDBREAK );
 
     if ( dropped_sentences [ active_group ] )
     {
         char warning [ 96 ];
         sprintf_s ( warning, sizeof ( warning ), "%d additional sentences omitted", dropped_sentences [ active_group ] );
-        draw_text ( dc, warning, ( RECT ) { x, panel.bottom - 34, panel.right - 10, panel.bottom - 12 },
+        draw_text ( dc, warning, ( RECT ) { x, panel.bottom - scale_ui ( 34 ), panel.right - scale_ui ( 10 ), panel.bottom - scale_ui ( 12 ) },
                     RGB ( 251, 191, 36 ), small_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
+    }
+
+    if ( sentence_counts [ active_group ] )
+    {
+        int viewport_height = panel.bottom - scale_ui ( 12 ) - scale_ui ( LIST_TOP );
+        int content_height = sentence_counts [ active_group ] * scale_ui ( CARD_STRIDE );
+        if ( content_height > viewport_height )
+        {
+            RECT track = { panel.right - scale_ui ( 8 ), scale_ui ( LIST_TOP ), panel.right - scale_ui ( 4 ), panel.bottom - scale_ui ( 12 ) };
+            int thumb_height = clamp ( viewport_height * viewport_height / content_height, scale_ui ( 24 ), viewport_height );
+            int thumb_top = scale_ui ( LIST_TOP ) + ( viewport_height - thumb_height ) * list_scroll /
+                            ( content_height - viewport_height );
+            RECT thumb = { track.left, thumb_top, track.right, thumb_top + thumb_height };
+
+            fill_rect ( dc, & track, RGB ( 30, 41, 59 ) );
+            fill_rect ( dc, & thumb, RGB ( 71, 85, 105 ) );
+        }
     }
 }
 
 static void draw_graph ( HDC dc, RECT panel )
 {
     struct sentence_item * item;
-    int canvas_left = panel.left + 14;
-    int canvas_right = panel.right - 14;
-    int canvas_top = GRAPH_TOP;
-    int canvas_bottom = panel.bottom - 14;
+    int canvas_left = panel.left + scale_ui ( 14 );
+    int canvas_right = panel.right - scale_ui ( 14 );
+    int canvas_top = scale_ui ( GRAPH_TOP );
+    int canvas_bottom = panel.bottom - scale_ui ( 14 );
     RECT clip = { canvas_left, canvas_top, canvas_right, canvas_bottom };
     int saved_dc;
     int i;
@@ -579,31 +782,31 @@ static void draw_graph ( HDC dc, RECT panel )
         const struct graph_edge * edge = & item -> edges [ i ];
         const struct graph_node * from = & item -> nodes [ edge -> from ];
         const struct graph_node * to = & item -> nodes [ edge -> to ];
-        int x1 = canvas_left + 24 + from -> column * NODE_COLUMN_STEP - graph_scroll_x + NODE_WIDTH / 2;
-        int y1 = canvas_top + 22 + from -> row * NODE_ROW_STEP - graph_scroll_y + NODE_HEIGHT / 2;
-        int x2 = canvas_left + 24 + to -> column * NODE_COLUMN_STEP - graph_scroll_x + NODE_WIDTH / 2;
-        int y2 = canvas_top + 22 + to -> row * NODE_ROW_STEP - graph_scroll_y + NODE_HEIGHT / 2;
+        int x1 = canvas_left + scale_ui ( 24 ) + from -> column * scale_ui ( NODE_COLUMN_STEP ) - graph_scroll_x + scale_ui ( NODE_WIDTH ) / 2;
+        int y1 = canvas_top + scale_ui ( 22 ) + from -> row * scale_ui ( NODE_ROW_STEP ) - graph_scroll_y + scale_ui ( NODE_HEIGHT ) / 2;
+        int x2 = canvas_left + scale_ui ( 24 ) + to -> column * scale_ui ( NODE_COLUMN_STEP ) - graph_scroll_x + scale_ui ( NODE_WIDTH ) / 2;
+        int y2 = canvas_top + scale_ui ( 22 ) + to -> row * scale_ui ( NODE_ROW_STEP ) - graph_scroll_y + scale_ui ( NODE_HEIGHT ) / 2;
 
         if ( edge -> kind == EDGE_SENTENCE_START && from -> column == to -> column )
         {
-            int lane_x = x1 + NODE_WIDTH / 2 + 8;
-            int node_right = x1 + NODE_WIDTH / 2;
+            int lane_x = x1 + scale_ui ( NODE_WIDTH ) / 2 + scale_ui ( 8 );
+            int node_right = x1 + scale_ui ( NODE_WIDTH ) / 2;
 
-            draw_line ( dc, node_right, y1, lane_x, y1, edge_color ( edge -> kind ), 2 );
-            draw_line ( dc, lane_x, y1, lane_x, y2, edge_color ( edge -> kind ), 2 );
-            draw_line ( dc, lane_x, y2, node_right, y2, edge_color ( edge -> kind ), 2 );
+            draw_line ( dc, node_right, y1, lane_x, y1, edge_color ( edge -> kind ), scale_ui ( 2 ) );
+            draw_line ( dc, lane_x, y1, lane_x, y2, edge_color ( edge -> kind ), scale_ui ( 2 ) );
+            draw_line ( dc, lane_x, y2, node_right, y2, edge_color ( edge -> kind ), scale_ui ( 2 ) );
         }
         else
-            draw_line ( dc, x1, y1, x2, y2, edge_color ( edge -> kind ), 2 );
+            draw_line ( dc, x1, y1, x2, y2, edge_color ( edge -> kind ), scale_ui ( 2 ) );
     }
 
     for ( i = 0; i < item -> node_count; i ++ )
     {
         const struct graph_node * node = & item -> nodes [ i ];
-        int x = canvas_left + 24 + node -> column * NODE_COLUMN_STEP - graph_scroll_x;
-        int y = canvas_top + 22 + node -> row * NODE_ROW_STEP - graph_scroll_y;
-        RECT rect = { x, y, x + NODE_WIDTH, y + NODE_HEIGHT };
-        RECT label_rect = { x + 8, y + 4, x + NODE_WIDTH - 8, y + NODE_HEIGHT - 4 };
+        int x = canvas_left + scale_ui ( 24 ) + node -> column * scale_ui ( NODE_COLUMN_STEP ) - graph_scroll_x;
+        int y = canvas_top + scale_ui ( 22 ) + node -> row * scale_ui ( NODE_ROW_STEP ) - graph_scroll_y;
+        RECT rect = { x, y, x + scale_ui ( NODE_WIDTH ), y + scale_ui ( NODE_HEIGHT ) };
+        RECT label_rect = { x + scale_ui ( 8 ), y + scale_ui ( 4 ), x + scale_ui ( NODE_WIDTH - 8 ), y + scale_ui ( NODE_HEIGHT - 4 ) };
         char label [ EN_CHAR_NUM + 32 ];
 
         fill_rect ( dc, & rect, node -> negative ? RGB ( 69, 37, 48 ) : RGB ( 30, 41, 59 ) );
@@ -620,7 +823,7 @@ static void draw_graph ( HDC dc, RECT panel )
                     small_font, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS );
         if ( node -> breakpoint )
         {
-            RECT breakpoint_rect = { x + NODE_WIDTH - 24, y - 5, x + NODE_WIDTH - 6, y + 5 };
+            RECT breakpoint_rect = { x + scale_ui ( NODE_WIDTH - 24 ), y - scale_ui ( 5 ), x + scale_ui ( NODE_WIDTH - 6 ), y + scale_ui ( 5 ) };
             fill_rect ( dc, & breakpoint_rect, RGB ( 251, 146, 60 ) );
         }
     }
@@ -628,78 +831,97 @@ static void draw_graph ( HDC dc, RECT panel )
 
     if ( item -> overflow )
         draw_text ( dc, "Sentence text or graph details exceeded the display limit.",
-                    ( RECT ) { panel.left + 18, panel.bottom - 36, panel.right - 18, panel.bottom - 16 },
+                    ( RECT ) { panel.left + scale_ui ( 18 ), panel.bottom - scale_ui ( 36 ),
+                               panel.right - scale_ui ( 18 ), panel.bottom - scale_ui ( 16 ) },
                     RGB ( 251, 191, 36 ), small_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
 }
 
 static void draw_interface ( HDC dc, const RECT * client )
 {
     int width = client -> right - client -> left;
-    int height = client -> bottom - client -> top;
-    int left_width = width * 36 / 100;
-    int left = 20;
-    int right = left + left_width + 14;
-    RECT background = { 0, 0, width, height };
-    RECT left_panel = { left, PANEL_TOP, left + left_width, height - 20 };
-    RECT right_panel = { right, PANEL_TOP, width - 20, height - 20 };
+    struct gui_layout layout;
+    RECT background = { 0, 0, width, client -> bottom - client -> top };
     RECT sentence_rect;
     char count_text [ 80 ];
     int legend_x;
-    int legend_y = PANEL_TOP + 55;
+    int legend_y = scale_ui ( PANEL_TOP + 55 );
+    int legend_advance [ 3 ];
+    int compact_legend;
+    const char * legend_labels [ 4 ];
+    const int full_label_widths [ 4 ] = { 89, 102, 122, 107 };
+    const int compact_label_widths [ 4 ] = { 45, 62, 48, 35 };
+    int i;
+
+    get_layout ( client, & layout );
 
     fill_rect ( dc, & background, RGB ( 15, 23, 42 ) );
-    draw_text ( dc, "BISECTION", ( RECT ) { 26, 16, 420, 52 },
+    draw_text ( dc, "BISECTION", ( RECT ) { scale_ui ( 26 ), scale_ui ( 16 ), scale_ui ( 420 ), scale_ui ( 52 ) },
                 RGB ( 248, 250, 252 ), title_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
     draw_text ( dc, "Explore generated sentences and their linked data structures",
-                ( RECT ) { 28, 52, width - 24, 76 }, RGB ( 148, 163, 184 ), small_font,
+                ( RECT ) { scale_ui ( 28 ), scale_ui ( 52 ), width - scale_ui ( 24 ), scale_ui ( 76 ) },
+                RGB ( 148, 163, 184 ), small_font,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE );
     draw_group_tabs ( dc );
 
-    fill_rect ( dc, & left_panel, RGB ( 17, 26, 45 ) );
-    fill_rect ( dc, & right_panel, RGB ( 17, 26, 45 ) );
-    draw_sentence_list ( dc, left_panel, left_width );
+    fill_rect ( dc, & layout.left_panel, RGB ( 17, 26, 45 ) );
+    fill_rect ( dc, & layout.right_panel, RGB ( 17, 26, 45 ) );
+    draw_sentence_list ( dc, layout.left_panel, layout.left_panel.right - layout.left_panel.left );
 
-    draw_text ( dc, "Sentence structure", ( RECT ) { right + 16, PANEL_TOP + 16, width - 38, PANEL_TOP + 42 },
+    draw_text ( dc, "Sentence structure", ( RECT ) { layout.right_panel.left + scale_ui ( 16 ), scale_ui ( PANEL_TOP + 16 ), width - scale_ui ( 38 ), scale_ui ( PANEL_TOP + 42 ) },
                 RGB ( 241, 245, 249 ), body_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
     if ( sentence_counts [ active_group ] )
     {
-        sentence_rect.left = right + 16;
-        sentence_rect.top = PANEL_TOP + 40;
-        sentence_rect.right = width - 34;
-        sentence_rect.bottom = PANEL_TOP + 65;
+        sentence_rect.left = layout.right_panel.left + scale_ui ( 16 );
+        sentence_rect.top = scale_ui ( PANEL_TOP + 40 );
+        sentence_rect.right = width - scale_ui ( 34 );
+        sentence_rect.bottom = scale_ui ( PANEL_TOP + 65 );
         draw_text ( dc, sentence_items [ active_group ] [ selected_sentence ].text, sentence_rect,
                     RGB ( 203, 213, 225 ), small_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS );
     }
 
-    legend_x = right + 16;
-    draw_line ( dc, legend_x, legend_y + 7, legend_x + 18, legend_y + 7, edge_color ( EDGE_WORD_LINK ), 2 );
-    draw_text ( dc, "next / prior", ( RECT ) { legend_x + 23, legend_y - 4, legend_x + 112, legend_y + 18 },
-                RGB ( 148, 163, 184 ), small_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
-    legend_x += 122;
-    draw_line ( dc, legend_x, legend_y + 7, legend_x + 18, legend_y + 7, edge_color ( EDGE_SEGMENT_LINK ), 2 );
-    draw_text ( dc, "segment / down", ( RECT ) { legend_x + 23, legend_y - 4, legend_x + 125, legend_y + 18 },
-                RGB ( 148, 163, 184 ), small_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
-    legend_x += 137;
-    draw_line ( dc, legend_x, legend_y + 7, legend_x + 18, legend_y + 7, edge_color ( EDGE_NESTED_SENTENCE ), 2 );
-    draw_text ( dc, "nested sentence", ( RECT ) { legend_x + 23, legend_y - 4, legend_x + 145, legend_y + 18 },
-                RGB ( 148, 163, 184 ), small_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
-    legend_x += 158;
-    draw_line ( dc, legend_x, legend_y + 7, legend_x + 18, legend_y + 7, edge_color ( EDGE_SENTENCE_START ), 2 );
-    draw_text ( dc, "sentence start", ( RECT ) { legend_x + 23, legend_y - 4, legend_x + 130, legend_y + 18 },
-                RGB ( 148, 163, 184 ), small_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
+    legend_x = layout.right_panel.left + scale_ui ( 16 );
+    compact_legend = layout.right_panel.right - legend_x - scale_ui ( 14 ) < scale_ui ( 575 );
+    if ( compact_legend )
+    {
+        legend_labels [ 0 ] = "words";
+        legend_labels [ 1 ] = "segments";
+        legend_labels [ 2 ] = "nested";
+        legend_labels [ 3 ] = "start";
+        legend_advance [ 0 ] = 80;
+        legend_advance [ 1 ] = 94;
+        legend_advance [ 2 ] = 80;
+    }
+    else
+    {
+        legend_labels [ 0 ] = "next / prior";
+        legend_labels [ 1 ] = "segment / down";
+        legend_labels [ 2 ] = "nested sentence";
+        legend_labels [ 3 ] = "sentence start";
+        legend_advance [ 0 ] = 122;
+        legend_advance [ 1 ] = 137;
+        legend_advance [ 2 ] = 158;
+    }
+    for ( i = 0; i < 4; i ++ )
+    {
+        int label_width = compact_legend ? compact_label_widths [ i ] : full_label_widths [ i ];
+        draw_legend_item ( dc, legend_x, legend_y, ( enum edge_kind ) i,
+                           legend_labels [ i ], label_width );
+        if ( i < 3 )
+            legend_x += scale_ui ( legend_advance [ i ] );
+    }
 
     if ( sentence_counts [ active_group ] )
     {
         struct sentence_item * item = & sentence_items [ active_group ] [ selected_sentence ];
         sprintf_s ( count_text, sizeof ( count_text ), "%d nodes  /  %d links", item -> node_count, item -> edge_count );
-        draw_text ( dc, count_text, ( RECT ) { right_panel.right - 180, PANEL_TOP + 17, right_panel.right - 16, PANEL_TOP + 42 },
+        draw_text ( dc, count_text, ( RECT ) { layout.right_panel.right - scale_ui ( 180 ), scale_ui ( PANEL_TOP + 17 ), layout.right_panel.right - scale_ui ( 16 ), scale_ui ( PANEL_TOP + 42 ) },
                     RGB ( 100, 116, 139 ), small_font, DT_RIGHT | DT_VCENTER | DT_SINGLELINE );
-        draw_graph ( dc, right_panel );
+        draw_graph ( dc, layout.right_panel );
     }
     else
     {
         draw_text ( dc, "No structure to display.",
-                    ( RECT ) { right + 18, GRAPH_TOP + 18, width - 38, GRAPH_TOP + 60 },
+                    ( RECT ) { layout.right_panel.left + scale_ui ( 18 ), scale_ui ( GRAPH_TOP + 18 ), width - scale_ui ( 38 ), scale_ui ( GRAPH_TOP + 60 ) },
                     RGB ( 148, 163, 184 ), body_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
     }
 
@@ -707,26 +929,38 @@ static void draw_interface ( HDC dc, const RECT * client )
 
 static void create_fonts ( void )
 {
-    title_font = CreateFontA ( 27, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+    int i;
+
+    title_font = CreateFontA ( scale_ui ( 27 ), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                                OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                                DEFAULT_PITCH | FF_DONTCARE, "Segoe UI" );
-    body_font = CreateFontA ( 16, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+    body_font = CreateFontA ( scale_ui ( 16 ), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                               OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                               DEFAULT_PITCH | FF_DONTCARE, "Segoe UI" );
-    small_font = CreateFontA ( 13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+    small_font = CreateFontA ( scale_ui ( 13 ), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                                OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                                DEFAULT_PITCH | FF_DONTCARE, "Segoe UI" );
-    mono_font = CreateFontA ( 14, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+    mono_font = CreateFontA ( scale_ui ( 14 ), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                               OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                               FIXED_PITCH | FF_MODERN, "Consolas" );
+    for ( i = 0; i < 4; i ++ )
+        edge_pens [ i ] = CreatePen ( PS_SOLID, scale_ui ( 2 ), edge_color ( ( enum edge_kind ) i ) );
 }
 
 static void destroy_fonts ( void )
 {
+    int i;
+
     if ( title_font ) DeleteObject ( title_font );
     if ( body_font ) DeleteObject ( body_font );
     if ( small_font ) DeleteObject ( small_font );
     if ( mono_font ) DeleteObject ( mono_font );
+    for ( i = 0; i < 4; i ++ )
+    {
+        if ( edge_pens [ i ] )
+            DeleteObject ( edge_pens [ i ] );
+        edge_pens [ i ] = NULL;
+    }
     title_font = body_font = small_font = mono_font = NULL;
 }
 
@@ -744,12 +978,31 @@ static void collect_group ( int group )
     set_print_sink ( NULL );
 }
 
+static void set_ui_dpi ( UINT dpi )
+{
+    if ( ! dpi || dpi == ui_dpi )
+        return;
+
+    if ( ui_dpi )
+    {
+        list_scroll = MulDiv ( list_scroll, dpi, ui_dpi );
+        graph_scroll_x = MulDiv ( graph_scroll_x, dpi, ui_dpi );
+        graph_scroll_y = MulDiv ( graph_scroll_y, dpi, ui_dpi );
+    }
+    ui_dpi = dpi;
+    destroy_fonts ( );
+    create_fonts ( );
+}
+
 static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, LPARAM lparam )
 {
     switch ( message )
     {
         case WM_CREATE:
             main_window = window;
+            ui_dpi = GetDpiForWindow ( window );
+            if ( ! ui_dpi )
+                ui_dpi = 96;
             create_fonts ( );
             return 0;
 
@@ -761,46 +1014,132 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             PAINTSTRUCT paint;
             RECT client;
             HDC dc = BeginPaint ( window, & paint );
+            HDC memory_dc;
+            HBITMAP bitmap;
+            HBITMAP previous_bitmap;
             GetClientRect ( window, & client );
-            draw_interface ( dc, & client );
+            memory_dc = CreateCompatibleDC ( dc );
+            bitmap = memory_dc ? CreateCompatibleBitmap ( dc, client.right - client.left,
+                                                          client.bottom - client.top ) : NULL;
+            if ( ! memory_dc || ! bitmap )
+                draw_interface ( dc, & client );
+            else
+            {
+                previous_bitmap = ( HBITMAP ) SelectObject ( memory_dc, bitmap );
+                if ( ! previous_bitmap || previous_bitmap == ( HBITMAP ) HGDI_ERROR )
+                    draw_interface ( dc, & client );
+                else
+                {
+                    draw_interface ( memory_dc, & client );
+                    BitBlt ( dc, 0, 0, client.right - client.left, client.bottom - client.top,
+                             memory_dc, 0, 0, SRCCOPY );
+                    SelectObject ( memory_dc, previous_bitmap );
+                }
+            }
+            if ( bitmap ) DeleteObject ( bitmap );
+            if ( memory_dc ) DeleteDC ( memory_dc );
             EndPaint ( window, & paint );
             return 0;
         }
 
         case WM_SIZE:
+            set_ui_dpi ( GetDpiForWindow ( window ) );
+            clamp_scroll_positions ( window );
             InvalidateRect ( window, NULL, FALSE );
             return 0;
+
+        case WM_DPICHANGED:
+        {
+            RECT * suggested = ( RECT * ) lparam;
+            UINT dpi = HIWORD ( wparam );
+
+            set_ui_dpi ( dpi );
+            SetWindowPos ( window, NULL, suggested -> left, suggested -> top,
+                           suggested -> right - suggested -> left,
+                           suggested -> bottom - suggested -> top,
+                           SWP_NOZORDER | SWP_NOACTIVATE );
+            clamp_scroll_positions ( window );
+            InvalidateRect ( window, NULL, FALSE );
+            return 0;
+        }
+
+        case WM_MOUSEMOVE:
+        {
+            POINT point = { GET_X_LPARAM ( lparam ), GET_Y_LPARAM ( lparam ) };
+            RECT client;
+            struct gui_layout layout;
+            int group = group_at_point ( point.x, point.y );
+            int sentence = -1;
+
+            if ( group < 0 )
+            {
+                GetClientRect ( window, & client );
+                get_layout ( & client, & layout );
+                sentence = sentence_at_point ( point, & layout );
+            }
+            if ( group != hovered_group || sentence != hovered_sentence )
+            {
+                hovered_group = group;
+                hovered_sentence = sentence;
+                InvalidateRect ( window, NULL, FALSE );
+            }
+            if ( ! tracking_mouse )
+            {
+                TRACKMOUSEEVENT tracking;
+                tracking.cbSize = sizeof ( tracking );
+                tracking.dwFlags = TME_LEAVE;
+                tracking.hwndTrack = window;
+                tracking.dwHoverTime = 0;
+                if ( TrackMouseEvent ( & tracking ) )
+                    tracking_mouse = 1;
+            }
+            SetCursor ( LoadCursorW ( NULL, ( group >= 0 || sentence >= 0 ) ? IDC_HAND : IDC_ARROW ) );
+            return 0;
+        }
+
+        case WM_MOUSELEAVE:
+            tracking_mouse = 0;
+            if ( hovered_group >= 0 || hovered_sentence >= 0 )
+            {
+                hovered_group = hovered_sentence = -1;
+                InvalidateRect ( window, NULL, FALSE );
+            }
+            return 0;
+
+        case WM_SETCURSOR:
+            if ( LOWORD ( lparam ) == HTCLIENT )
+            {
+                SetCursor ( LoadCursorW ( NULL, ( hovered_group >= 0 || hovered_sentence >= 0 ) ?
+                                          IDC_HAND : IDC_ARROW ) );
+                return TRUE;
+            }
+            break;
 
         case WM_LBUTTONDOWN:
         {
             int x = GET_X_LPARAM ( lparam );
             int y = GET_Y_LPARAM ( lparam );
-            int tab = 26;
-            int group;
+            int group = group_at_point ( x, y );
             RECT client;
-            int left_width;
-            int left_right;
+            struct gui_layout layout;
 
-            for ( group = 0; group < group_count ( ); group ++ )
+            SetFocus ( window );
+            if ( group >= 0 )
             {
-                if ( x >= tab && x < tab + 132 && y >= 82 && y < 116 )
-                {
-                    active_group = group;
-                    selected_sentence = 0;
-                    list_scroll = graph_scroll_x = graph_scroll_y = 0;
-                    InvalidateRect ( window, NULL, FALSE );
-                    return 0;
-                }
-                tab += 142;
+                active_group = group;
+                selected_sentence = 0;
+                list_scroll = graph_scroll_x = graph_scroll_y = 0;
+                hovered_sentence = -1;
+                InvalidateRect ( window, NULL, FALSE );
+                return 0;
             }
 
             GetClientRect ( window, & client );
-            left_width = ( client.right - client.left ) * 36 / 100;
-            left_right = 20 + left_width;
-            if ( x >= 20 && x < left_right && y >= LIST_TOP && y < client.bottom - 20 )
+            get_layout ( & client, & layout );
             {
-                int index = ( y - LIST_TOP + list_scroll ) / 64;
-                if ( index >= 0 && index < sentence_counts [ active_group ] )
+                POINT point = { x, y };
+                int index = sentence_at_point ( point, & layout );
+                if ( index >= 0 )
                 {
                     selected_sentence = index;
                     graph_scroll_x = graph_scroll_y = 0;
@@ -815,33 +1154,68 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             POINT point;
             RECT client;
             int delta = GET_WHEEL_DELTA_WPARAM ( wparam );
+            struct gui_layout layout;
 
             point.x = GET_X_LPARAM ( lparam );
             point.y = GET_Y_LPARAM ( lparam );
             ScreenToClient ( window, & point );
             GetClientRect ( window, & client );
-            if ( point.x < 20 + ( client.right - client.left ) * 36 / 100 )
+            get_layout ( & client, & layout );
+            if ( point.x >= layout.list_viewport.left && point.x < layout.list_viewport.right &&
+                 point.y >= layout.list_viewport.top && point.y < layout.list_viewport.bottom )
             {
-                list_scroll -= delta / WHEEL_DELTA * 64;
-                if ( list_scroll < 0 ) list_scroll = 0;
-                if ( list_scroll > sentence_counts [ active_group ] * 64 ) list_scroll = sentence_counts [ active_group ] * 64;
+                int viewport_height = layout.list_viewport.bottom - layout.list_viewport.top;
+                int content_height = sentence_counts [ active_group ] * scale_ui ( CARD_STRIDE );
+                int max_scroll = content_height > viewport_height ? content_height - viewport_height : 0;
+                list_scroll -= MulDiv ( delta, scale_ui ( CARD_STRIDE ), WHEEL_DELTA );
+                list_scroll = clamp ( list_scroll, 0, max_scroll );
+                hovered_sentence = sentence_at_point ( point, & layout );
             }
-            else if ( GetKeyState ( VK_SHIFT ) & 0x8000 )
+            else if ( point.x >= layout.graph_viewport.left && point.x < layout.graph_viewport.right &&
+                      point.y >= layout.graph_viewport.top && point.y < layout.graph_viewport.bottom &&
+                      ( GetKeyState ( VK_SHIFT ) & 0x8000 ) )
             {
-                graph_scroll_x -= delta / WHEEL_DELTA * 72;
-                if ( graph_scroll_x < 0 ) graph_scroll_x = 0;
+                int max_scroll_x = 0, max_scroll_y = 0;
+                if ( sentence_counts [ active_group ] )
+                {
+                    get_graph_scroll_limits ( & sentence_items [ active_group ] [ selected_sentence ],
+                                              & layout.graph_viewport, & max_scroll_x, & max_scroll_y );
+                }
+                graph_scroll_x -= MulDiv ( delta, scale_ui ( 72 ), WHEEL_DELTA );
+                graph_scroll_x = clamp ( graph_scroll_x, 0, max_scroll_x );
             }
-            else
+            else if ( point.x >= layout.graph_viewport.left && point.x < layout.graph_viewport.right &&
+                      point.y >= layout.graph_viewport.top && point.y < layout.graph_viewport.bottom )
             {
-                graph_scroll_y -= delta / WHEEL_DELTA * 72;
-                if ( graph_scroll_y < 0 ) graph_scroll_y = 0;
+                int max_scroll_x = 0, max_scroll_y = 0;
+                if ( sentence_counts [ active_group ] )
+                    get_graph_scroll_limits ( & sentence_items [ active_group ] [ selected_sentence ],
+                                              & layout.graph_viewport, & max_scroll_x, & max_scroll_y );
+                graph_scroll_y -= MulDiv ( delta, scale_ui ( 72 ), WHEEL_DELTA );
+                graph_scroll_y = clamp ( graph_scroll_y, 0, max_scroll_y );
             }
             InvalidateRect ( window, NULL, FALSE );
             return 0;
         }
 
         case WM_KEYDOWN:
-            if ( wparam == VK_LEFT || wparam == VK_RIGHT )
+            if ( ( wparam == VK_LEFT || wparam == VK_RIGHT ) &&
+                 ( GetKeyState ( VK_SHIFT ) & 0x8000 ) )
+            {
+                RECT client;
+                struct gui_layout layout;
+                int max_scroll_x = 0, max_scroll_y = 0;
+                GetClientRect ( window, & client );
+                get_layout ( & client, & layout );
+                if ( sentence_counts [ active_group ] )
+                    get_graph_scroll_limits ( & sentence_items [ active_group ] [ selected_sentence ],
+                                              & layout.graph_viewport, & max_scroll_x, & max_scroll_y );
+                graph_scroll_x = clamp ( graph_scroll_x +
+                                         ( wparam == VK_RIGHT ? scale_ui ( 72 ) : -scale_ui ( 72 ) ),
+                                         0, max_scroll_x );
+                InvalidateRect ( window, NULL, FALSE );
+            }
+            else if ( wparam == VK_LEFT || wparam == VK_RIGHT )
             {
                 int group = active_group + ( wparam == VK_RIGHT ? 1 : -1 );
                 if ( group >= 0 && group < group_count ( ) )
@@ -849,23 +1223,52 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                     active_group = group;
                     selected_sentence = 0;
                     list_scroll = graph_scroll_x = graph_scroll_y = 0;
+                    hovered_sentence = -1;
                     InvalidateRect ( window, NULL, FALSE );
                 }
             }
-            else if ( wparam == VK_UP || wparam == VK_DOWN )
+            else if ( wparam == VK_UP || wparam == VK_DOWN || wparam == VK_HOME || wparam == VK_END )
             {
-                int direction = wparam == VK_DOWN ? 1 : -1;
-                selected_sentence += direction;
-                if ( selected_sentence < 0 ) selected_sentence = 0;
-                if ( selected_sentence >= sentence_counts [ active_group ] )
+                if ( wparam == VK_HOME )
+                    selected_sentence = 0;
+                else if ( wparam == VK_END )
                     selected_sentence = sentence_counts [ active_group ] ? sentence_counts [ active_group ] - 1 : 0;
+                else
+                {
+                    selected_sentence += wparam == VK_DOWN ? 1 : -1;
+                    if ( selected_sentence < 0 ) selected_sentence = 0;
+                    if ( selected_sentence >= sentence_counts [ active_group ] )
+                        selected_sentence = sentence_counts [ active_group ] ? sentence_counts [ active_group ] - 1 : 0;
+                }
+                graph_scroll_x = graph_scroll_y = 0;
+                hovered_sentence = -1;
+                if ( sentence_counts [ active_group ] )
+                {
+                    RECT client;
+                    struct gui_layout layout;
+                    int viewport_height;
+                    int item_top;
+                    GetClientRect ( window, & client );
+                    get_layout ( & client, & layout );
+                    viewport_height = layout.list_viewport.bottom - layout.list_viewport.top;
+                    item_top = scale_ui ( LIST_TOP ) - list_scroll + selected_sentence * scale_ui ( CARD_STRIDE );
+                    if ( item_top < layout.list_viewport.top )
+                        list_scroll = selected_sentence * scale_ui ( CARD_STRIDE );
+                    else if ( item_top + scale_ui ( 56 ) > layout.list_viewport.bottom )
+                        list_scroll = ( selected_sentence + 1 ) * scale_ui ( CARD_STRIDE ) - viewport_height;
+                    list_scroll = clamp ( list_scroll, 0,
+                                          sentence_counts [ active_group ] * scale_ui ( CARD_STRIDE ) >
+                                          viewport_height
+                                          ? sentence_counts [ active_group ] * scale_ui ( CARD_STRIDE ) - viewport_height
+                                          : 0 );
+                }
                 InvalidateRect ( window, NULL, FALSE );
             }
             return 0;
 
         case WM_GETMINMAXINFO:
-            ( ( MINMAXINFO * ) lparam ) -> ptMinTrackSize.x = 980;
-            ( ( MINMAXINFO * ) lparam ) -> ptMinTrackSize.y = 620;
+            ( ( MINMAXINFO * ) lparam ) -> ptMinTrackSize.x = scale_ui ( 980 );
+            ( ( MINMAXINFO * ) lparam ) -> ptMinTrackSize.y = scale_ui ( 620 );
             return 0;
 
         case WM_DESTROY:
@@ -882,6 +1285,9 @@ int launch_gui ( void )
     WNDCLASSA window_class;
     MSG message;
     int group;
+    BOOL message_result;
+
+    SetProcessDpiAwarenessContext ( DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 );
 
     memset ( & window_class, 0, sizeof ( window_class ) );
     window_class.lpfnWndProc = window_proc;
@@ -911,10 +1317,16 @@ int launch_gui ( void )
     ShowWindow ( main_window, SW_SHOW );
     UpdateWindow ( main_window );
 
-    while ( GetMessageA ( & message, NULL, 0, 0 ) > 0 )
+    while ( ( message_result = GetMessageA ( & message, NULL, 0, 0 ) ) > 0 )
     {
         TranslateMessage ( & message );
         DispatchMessageA ( & message );
+    }
+
+    if ( message_result == -1 )
+    {
+        MessageBoxA ( NULL, "The Bisection window message loop failed.", "Bisection", MB_OK | MB_ICONERROR );
+        return 1;
     }
 
     return ( int ) message.wParam;
