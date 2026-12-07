@@ -16,51 +16,11 @@
  *
  * 'do' is a predicate that has degenerated into a break syllable overlaid onto a subject. 'don't' is the negation of 'do',
  * which means 'do' is false. ( which means the opposite of 'do' is true. for example, if 'red' is false, then the opposite,
- * 'not red', is true. )
+ * 'not red', is true. ) in other words, a negation marks a false value. ( the truth value is the opposite of the false value. )
  *
- * in other words, a negation marks a false value. ( the truth value is the opposite of the false value. )
- *
- * here is how to construct an unconditional negation step by step:
- *
- * 1. take a false value ( from the opposite of a true value ).
- * 2. mark a false value.
- *    a. add a negation marker to a break syllable of the false value to form a negative break syllable, resulting in the false value
- *       with a negative break syllable, in the form of a break syllable version of 'not' followed by the false value. ( recommended )
- *    b. add a negation marker to the false value. ( not recommended )
- *
- * here is how to construct a conditional negation step by step:
- *
- * 1. take a true value.
- * 2. mark a false value.
- *    1. add a negation marker to a break syllable of the true value to form a negative break syllable, resulting in the true value
- *       with a negative break syllable, in the form of a break syllable version of 'not' followed by the true value.
- *    2. insert a subject, then the subject with the negative break syllable is a false value compared to the true value.
- *
- * an unconditional negation example:
- *
- * 1. 'understand' is the false value for 'misunderstand'.
- * 2.
- *    a.
- *       1. add a negation marker to a break syllable of 'understand', resulting in the prototype of 'don't understand'.
- *       2. 'understand' is indicated as a false value by the negative break syllable 'don't'.
- *    b.
- *       1. add a negation marker to the false value, resulting in 'not understand'.
- *       2. 'understand' is indicated by the negation marker as a false value.
- *
- * a conditional negation example:
- *
- * 1. take 'understand' as a true value.
- * 2. add a negation marker to a break syllable of 'understand', resulting in the prototype of 'don't understand'.
- * 3. insert a subject, resulting in 'don't you understand'.
- * 4. 'you' is indicated as a false value by the negative break syllable 'don't', compared to 'understand'.
- *
- * note: if you put 'don't understand', 'don't you understand' and 'you don't understand' into the language formula for English below,
- *       you will find that the structures of these three sentences are exactly the same.
- * note: a predicate can express a complete meaning on its own without the help of other words. in English, there are only
- *       two predicates, 'do' and 'be', which have already degenerated into break syllables, so we no longer use the predicate concept.
- *       instead, we use the complement concept.
- * note: a negative break syllable can be combined with a subject to control whether a subject is a false value ( conditionally ),
- *       or more commonly, combined with a complement to control whether a complement is a false value ( unconditionally ).
+ * note: a predicate can express a complete meaning on its own without the help of other words. in English, there are only 2 predicates,
+ *       'do' and 'be', which have already degenerated into break syllables, so we no longer use the predicate concept. instead, we use
+ *       the complement concept.
  * note: the structure for a negative statement is 'subject + NOT + complement', where 'NOT' is a break syllable version of 'not',
  *       that is, both 'don't' and 'aren't' are equivalent to 'NOT'!
  *
@@ -70,52 +30,46 @@
  * the language formula for English is as follows:
  *
  *            @
- *     @      S
- *     C      C      @
- *     -  =>  -  =>  S C | O
+ *     @      S      @                @
+ *     C  =>  C  =>  S + C O => C O + S
  *     O      O
  *
  * the language formula extension for English is as follows:
  *
  *            @
  *     @      S
- *     @      @
- *     @      @        @
- *     C      C      @ @
- *     -  =>  -  =>  S C | O
+ *     @      @          @      @
+ *     @      @      @   @      @     @
+ *     C  =>  C  =>  S + C O => C O + S
  *     O      O
  *
  *  S: a subject.
  *  C: a complement, which can be a verb, preposition, adjective, or noun, which is overlaid with break syllables, like 'do/don't'.
  *  O: an object.
  *
- * note: whether a word is a subject, complement, or object is unconditionally determined by its position in the sentence formula.
- * note: the difference between a complement and an object is that a subject and a complement are in the same group, while an object
- *       is in another group.
- *
  * here are example sentences applying the above formula:
  *
  * 1. who are you ?
- *    @who => @you who
+ *    @who # => @you + who # => who # + @you
  *
  * 2. what do you think you play ?
- *    @think; play | what => @you think; you play | what
+ *    @think #; play what => @you + think # + you + play what => think # + you + play what + @you
  *
  * 3. don't you want me to play with him ?
- *    @want | me; @play; with | him => @you want | me; @play; with | him
+ *    @want me; @play #; with him => @you + want me + @play # + with him => want me + @play # + with him + @you
  *
  * 4. my love shall in my verse ever live young.
- *    in | my verse; ever @live | young; => @my love [ in | my verse ] ever live | young
+ *    in my verse; ever @live young; => @my love + [ in my verse ] + ever live young => [ in my verse ] + ever live young + @my love
  *
  * 5. would you have been playing cards ?
- *    @@@playing | cards => @you @@playing | cards
+ *    @@@playing cards => @you + @@playing cards => @@playing cards + @you
  *
  * 6. don't be bad.
- *    @@bad => @(you) @bad
+ *    @@bad # => @( you ) + @bad # => @bad # + @( you )
  *
  * know that all the thinking in our brains is just mathematical permutations and combinations.
  *
- * https://github.com/topwaye/bisection
+ * https://github.com/topwaye/bisection-gui
  */
 
 #include <stdio.h>
@@ -137,15 +91,15 @@ static void print_banner ( int group )
     printf ( "the English formula about how our brains construct sentences, called Bisection, is shown below:\n" );
     printf ( "\n" );
     printf ( "  +-----+-----+\n" );
-    printf ( "  | @   |     |\n" );
-    printf ( "  | S C |  O  |\n" );
+    printf ( "  |     |  @  |\n" );
+    printf ( "  | C O |  S  |\n" );
     printf ( "  +-----+-----+\n" );
     printf ( "\n" );
     printf ( " S: a subject.\n" );
     printf ( " C: a complement, which can be a verb, preposition, adjective, or noun, overlaid with break syllables, like 'do/don't'.\n" );
     printf ( " O: an object.\n" );
     printf ( "\n" );
-    printf ( "copyright (C) 2026.12.6 TOP WAYE topwaye@hotmail.com\n" );
+    printf ( "copyright (C) 2026.12.7 TOP WAYE topwaye@hotmail.com\n" );
     printf ( "***********************************************************************************************************************\n" );
 }
 
