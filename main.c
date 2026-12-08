@@ -55,7 +55,7 @@
  *    @who # => @you + who # => who # + @you
  *
  * 2. what do you think you play ?
- *    @think #; play what => @you + think # + you + play what => think # + you + play what + @you
+ *    @think ( play what ) => @you + think ( you + play what ) => think ( play what + you ) + @you;
  *
  * 3. don't you want me to play with him ?
  *    @want me; @play #; with him => @you + want me + @play # + with him => want me + @play # + with him + @you
@@ -92,18 +92,23 @@ static void print_banner ( int group )
     printf ( "***********************************************************************************************************************\n" );
     printf ( "the English formula about how our brains construct sentences, called Bisection, is shown below:\n" );
     printf ( "\n" );
-    printf ( "                 @\n" );
-    printf ( "  +-------+  +-------+\n" );
-    printf ( "  | +---+ |  |       |\n" );
-    printf ( "  |C| O | |  |   S   |\n" );
-    printf ( "  | +---+ |  |       |\n" );
-    printf ( "  +-------+  +-------+\n" );
+    printf ( "  +-------+\n" );
+    printf ( "  | +---+ |\n" );
+    printf ( "  |C| O | |      @\n" );
+    printf ( "  | +---+ |  +-------+\n" );
+    printf ( "  +-------+  |       |\n" );
+    printf ( "             |   S   |\n" );
+    printf ( "  +-------+  |       |\n" );
+    printf ( "  | +-+-+ |  +-------+\n" );
+    printf ( "  |C|O|^| |\n" );
+    printf ( "  | +-+-+ |\n" );
+    printf ( "  +-------+\n" );
     printf ( "\n" );
     printf ( " S: a subject.\n" );
     printf ( " C: a complement, which can be a verb, preposition, adjective, or noun, overlaid with break syllables, like 'do/don't'.\n" );
     printf ( " O: an object.\n" );
-    printf ( "                                       @\n" );
-    printf ( " usage: always consider CO first, then S.\n" );
+    printf ( "                                               @\n" );
+    printf ( " usage: always consider COs first, then add an S.\n" );
     printf ( "\n" );
     printf ( "copyright (C) 2026.12.7 TOP WAYE topwaye@hotmail.com\n" );
     printf ( "***********************************************************************************************************************\n" );

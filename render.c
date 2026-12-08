@@ -55,7 +55,7 @@
  *    @who # => @you + who # => who # + @you
  *
  * 2. what do you think you play ?
- *    @think #; play what => @you + think # + you + play what => think # + you + play what + @you
+ *    @think ( play what ) => @you + think ( you + play what ) => think ( play what + you ) + @you;
  *
  * 3. don't you want me to play with him ?
  *    @want me; @play #; with him => @you + want me + @play # + with him => want me + @play # + with him + @you
