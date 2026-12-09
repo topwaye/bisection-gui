@@ -242,6 +242,13 @@ static int scale_ui ( int value )
 
 static int clamp ( int value, int minimum, int maximum );
 
+static int get_list_scroll_limit ( int viewport_height )
+{
+    int content_height = sentence_counts [ active_group ] * scale_ui ( CARD_STRIDE );
+
+    return content_height > viewport_height ? content_height - viewport_height : 0;
+}
+
 static void get_layout ( const RECT * client, struct gui_layout * layout )
 {
     int width = client -> right - client -> left;
@@ -406,15 +413,14 @@ static void clamp_scroll_positions ( HWND window )
     struct gui_layout layout;
     struct graph_scrollbars graph_scrollbars;
     int viewport_height;
-    int content_height;
+    int list_scroll_limit;
     const struct sentence_item * item = NULL;
 
     GetClientRect ( window, & client );
     get_layout ( & client, & layout );
     viewport_height = layout.list_viewport.bottom - layout.list_viewport.top;
-    content_height = sentence_counts [ active_group ] * scale_ui ( CARD_STRIDE );
-    list_scroll = clamp ( list_scroll, 0,
-                          content_height > viewport_height ? content_height - viewport_height : 0 );
+    list_scroll_limit = get_list_scroll_limit ( viewport_height );
+    list_scroll = clamp ( list_scroll, 0, list_scroll_limit );
 
     if ( sentence_counts [ active_group ] )
         item = & sentence_items [ active_group ] [ selected_sentence ];
@@ -446,7 +452,6 @@ static void ensure_selected_sentence_visible ( HWND window )
     struct gui_layout layout;
     int viewport_height;
     int item_top;
-    int content_height;
 
     clamp_selected_sentence ( );
     if ( ! sentence_counts [ active_group ] )
@@ -455,7 +460,6 @@ static void ensure_selected_sentence_visible ( HWND window )
     GetClientRect ( window, & client );
     get_layout ( & client, & layout );
     viewport_height = layout.list_viewport.bottom - layout.list_viewport.top;
-    content_height = sentence_counts [ active_group ] * scale_ui ( CARD_STRIDE );
     item_top = scale_ui ( LIST_TOP ) - list_scroll +
                selected_sentence * scale_ui ( CARD_STRIDE );
 
@@ -465,9 +469,7 @@ static void ensure_selected_sentence_visible ( HWND window )
         list_scroll = ( selected_sentence + 1 ) * scale_ui ( CARD_STRIDE ) -
                       viewport_height;
 
-    list_scroll = clamp ( list_scroll, 0,
-                          content_height > viewport_height
-                          ? content_height - viewport_height : 0 );
+    list_scroll = clamp ( list_scroll, 0, get_list_scroll_limit ( viewport_height ) );
 }
 
 static int scroll_position_from_drag ( int initial_position, int coordinate_delta,
@@ -524,18 +526,17 @@ static void get_list_scrollbar ( const RECT * panel, const RECT * viewport,
                                  struct list_scrollbar * scrollbar )
 {
     int viewport_height = viewport -> bottom - viewport -> top;
-    int content_height = sentence_counts [ active_group ] * scale_ui ( CARD_STRIDE );
 
     scrollbar -> track.left = panel -> right - scale_ui ( 12 );
     scrollbar -> track.top = viewport -> top;
     scrollbar -> track.right = panel -> right;
     scrollbar -> track.bottom = viewport -> bottom;
-    scrollbar -> maximum = content_height > viewport_height
-                          ? content_height - viewport_height : 0;
+    scrollbar -> maximum = get_list_scroll_limit ( viewport_height );
     scrollbar -> thumb = scrollbar -> track;
 
     if ( scrollbar -> maximum )
     {
+        int content_height = viewport_height + scrollbar -> maximum;
         int thumb_height = clamp ( viewport_height * viewport_height / content_height,
                                    scale_ui ( 24 ), viewport_height );
         int thumb_top = scrollbar -> track.top +
@@ -1644,10 +1645,8 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                  point.y >= layout.list_viewport.top && point.y < layout.list_viewport.bottom )
             {
                 int viewport_height = layout.list_viewport.bottom - layout.list_viewport.top;
-                int content_height = sentence_counts [ active_group ] * scale_ui ( CARD_STRIDE );
-                int max_scroll = content_height > viewport_height ? content_height - viewport_height : 0;
                 list_scroll -= MulDiv ( delta, scale_ui ( CARD_STRIDE ), WHEEL_DELTA );
-                list_scroll = clamp ( list_scroll, 0, max_scroll );
+                list_scroll = clamp ( list_scroll, 0, get_list_scroll_limit ( viewport_height ) );
                 hovered_sentence = sentence_at_point ( point, & layout );
             }
             else if ( point.x >= layout.graph_viewport.left && point.x < layout.graph_viewport.right &&
