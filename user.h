@@ -9,14 +9,13 @@
  * for a language, being clearly spoken and clearly heard is the top priority. that is why it is necessary to change the pronunciation
  * of certain words by adding break syllables. for example, 'play' is changed to 'to play', and 'be' is changed to 'to be', that is,
  * add a break syllable as a breakpoint to make the target word sound clearer in the middle of multiple words. another example,
- * 'do' is overlaid onto a subject to change pronunciation, helping to clearly locate the subject in a sentence.
+ * 'do' is SUPERFICIALLY overlaid onto a subject to change pronunciation, helping to clearly locate the subject in a sentence.
  *
  * 'not' is a judgment concept in logic. it's a matter of 'true' or 'false'. for example, 'not him' means he is false, that is,
  * he is negated. ( placed in a context of choice, it means a negative choice against him. )
  *
- * 'do' is a predicate that has degenerated into a break syllable overlaid onto a subject. 'don't' is the negation of 'do',
- * which means 'do' is false. ( which means the opposite of 'do' is true. for example, if 'red' is false, then the opposite,
- * 'not red', is true. )
+ * 'do' is a predicate that has degenerated into a break syllable. 'don't' is the negation of 'do', which means 'do' is false.
+ * ( which means the opposite of 'do' is true. for example, if 'red' is false, then the opposite, 'not red', is true. )
  *
  * negation flips a value by marking the value as false with a negation marker to turn the value into its opposite meaning.
  *
@@ -31,44 +30,69 @@
  *
  * the language formula for English is as follows:
  *
- *            @
- *     @      S      @                @
- *     C  =>  C  =>  S + C O => C O + S
- *     O      O
+ *              +
+ *     +        S
+ *     C        C          O
+ *    ---  =>  ---  =>  + -----
+ *     O        O          S C
  *
  * the language formula extension for English is as follows:
  *
- *            @
- *     @      S
- *     @      @          @      @
- *     @      @      @   @      @     @
- *     C  =>  C  =>  S + C O => C O + S
- *     O      O
+ *              +
+ *     +        S
+ *     +        +
+ *     +        +
+ *     C        C          O
+ *    ---  =>  ---  =>  + -------------
+ *     O        O          S ( + + C )
  *
+ *  +: a break syllable, like 'do' or 'be'.
  *  S: a subject.
- *  C: a complement, which can be a verb, preposition, adjective, or noun, which is overlaid with break syllables, like 'do/don't'.
+ *  C: a complement, which can be a verb, preposition, adjective, or noun, overlaid with break syllables.
  *  O: an object.
  *
  * here are example sentences applying the above formula:
  *
  * 1. who are you ?
- *    @who # => @you + who # => who # + @you
+ *
+ *      #            #
+ *    ----- => + ---------
+ *    + who      you * who
  *
  * 2. what do you think you play ?
- *    @think ( play what ) => @you + think ( you + play what ) => think ( play what + you ) + @you;
+ *                                                          what
+ *                                                       ----------
+ *       #     what           #            what          you * play
+ *    -------; ----; => + ----------- * ---------- => + ------------
+ *    + think  play       you * think   you * play       you * think
  *
  * 3. don't you want me to play with him ?
- *    @want me; @play #; with him => @you + want me + @play # + with him => want me + @play # + with him + @you
+ *                                                                            him
+ *                                                                            ----
+ *      me       #    him           me         #      him           me        with
+ *    ------; ------; ---- => - ---------- * ------ * ---- => - ---------- * ------
+ *    - want  + play  with      you * want   + play   with      you * want   + play
  *
  * 4. my love shall in my verse ever live young.
- *    in my verse; ever @live young; => @my love + [ in my verse ] + ever live young => [ in my verse ] + ever live young + @my love
  *
+ *    my + verse        young                              young                                        young                 my + verse
+ *    ----------; -----------------; => + -------------------------------------------- => + ------------------------------- * ----------
+ *        in      + ( ever + live )                       my + verse                        ( my + love ) * ( ever + live )       in
+ *                                        ( my + love ) * ---------- * ( ever + live )
+ *                                                           in
  * 5. would you have been playing cards ?
- *    @@@playing cards => @you + @@playing cards => @@playing cards + @you
+ *
+ *        cards                  cards
+ *    ------------- => + ---------------------
+ *    + + + playing      you * ( + + playing )
  *
  * 6. don't be bad.
- *    @@bad # => @( you ) + @bad # => @bad # + @( you )
  *
+ *       #                 #
+ *    ------- => - -------------------
+ *    - + bad      [ you ] * ( + bad )
+ *
+ * know that English is multiplication and division.
  * know that all the thinking in our brains is just mathematical permutations and combinations.
  *
  * https://github.com/topwaye/bisection-gui
@@ -81,7 +105,7 @@
  * here is the segment structure used by the following functions:
  *
  *        +------------+
- *     @  | breakpoint |
+ *     +  | breakpoint |
  *        +------------+
  *     C  | complement |
  *        +------------+
