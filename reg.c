@@ -69,7 +69,7 @@
  * 3. don't you want me to play with him ?
  *                                                                            him
  *                                                                            ----
- *      me       #    him           me         #      him           me        with
+ *      me      #     him           me         #      him           me        with
  *    ------; ------; ---- => - ---------- * ------ * ---- => - ---------- * ------
  *    - want  + play  with      you * want   + play   with      you * want   + play
  *
@@ -92,8 +92,9 @@
  *    ------- => - -------------------
  *    - + bad      [ you ] * ( + bad )
  *
- * know that English is multiplication and division.
- * know that all the thinking in our brains is just mathematical permutations and combinations.
+ * note: English is multiplication and division. ( the positive and negative signs carry through in multiplication, while division is
+ *       viewed from a Y-axis perspective rather than an X-axis perspective! )
+ * note: all the thinking in our brains is just mathematical permutations and combinations.
  *
  * https://github.com/topwaye/bisection-gui
  */
