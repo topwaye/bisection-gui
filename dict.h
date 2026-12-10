@@ -75,11 +75,11 @@
  *
  * 4. my love shall in my verse ever live young.
  *
- *    my + verse        young                              young                                        young                 my + verse
+ *    my + verse        young                                young                                       young                my + verse
  *    ----------; -----------------; => + -------------------------------------------- => + ------------------------------- * ----------
  *        in      + ( ever + live )                       my + verse                        ( my + love ) * ( ever + live )       in
  *                                        ( my + love ) * ---------- * ( ever + live )
- *                                                           in
+ *                                                            in
  * 5. would you have been playing cards ?
  *
  *        cards                  cards
@@ -92,7 +92,7 @@
  *    ------- => - -------------------
  *    - + bad      [ you ] * ( + bad )
  *
- * note: English is multiplication and division. ( the positive and negative signs carry through in multiplication, while division is
+ * note: English is multiplication and division. ( the positive and negative signs are transferable in multiplication, while division is
  *       viewed from a Y-axis perspective rather than an X-axis perspective! )
  * note: all the thinking in our brains is just mathematical permutations and combinations.
  *
