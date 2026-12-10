@@ -235,6 +235,11 @@ static HFONT small_font;
 static HFONT mono_font;
 static HPEN edge_pens [ 4 ];
 static UINT ui_dpi = 96;
+static HDC back_buffer_dc;
+static HBITMAP back_buffer_bitmap;
+static HBITMAP back_buffer_original_bitmap;
+static int back_buffer_width;
+static int back_buffer_height;
 
 static int scale_ui ( int value )
 {
@@ -942,6 +947,38 @@ static int sentence_at_point ( POINT point, const struct gui_layout * layout )
     return index;
 }
 
+static void invalidate_group_tab ( HWND window, int group )
+{
+    RECT client;
+    RECT rect;
+
+    if ( group < 0 || group >= group_count ( ) )
+        return;
+
+    GetClientRect ( window, & client );
+    rect = get_group_tab_rect ( group, client.right - client.left );
+    InvalidateRect ( window, & rect, FALSE );
+}
+
+static void invalidate_sentence_card ( HWND window, int sentence )
+{
+    RECT client;
+    struct gui_layout layout;
+    RECT rect;
+
+    if ( sentence < 0 || sentence >= sentence_counts [ active_group ] )
+        return;
+
+    GetClientRect ( window, & client );
+    get_layout ( & client, & layout );
+    rect.left = layout.left_panel.left + scale_ui ( 14 );
+    rect.top = scale_ui ( LIST_TOP ) - list_scroll +
+               sentence * scale_ui ( CARD_STRIDE );
+    rect.right = layout.left_panel.right - scale_ui ( 14 );
+    rect.bottom = rect.top + scale_ui ( 56 );
+    InvalidateRect ( window, & rect, FALSE );
+}
+
 static void format_node_label ( const struct graph_node * node, int number, char * label, size_t capacity )
 {
     const char * content = node -> content;
@@ -1324,6 +1361,66 @@ static void set_ui_dpi ( UINT dpi )
     create_fonts ( );
 }
 
+static void destroy_back_buffer ( void )
+{
+    if ( back_buffer_dc )
+    {
+        if ( back_buffer_bitmap )
+        {
+            SelectObject ( back_buffer_dc, back_buffer_original_bitmap );
+            DeleteObject ( back_buffer_bitmap );
+        }
+        DeleteDC ( back_buffer_dc );
+    }
+
+    back_buffer_dc = NULL;
+    back_buffer_bitmap = NULL;
+    back_buffer_original_bitmap = NULL;
+    back_buffer_width = 0;
+    back_buffer_height = 0;
+}
+
+static int ensure_back_buffer ( HDC reference_dc, int width, int height )
+{
+    HDC dc;
+    HBITMAP bitmap;
+    HBITMAP original_bitmap;
+
+    if ( back_buffer_dc && back_buffer_bitmap &&
+         back_buffer_width == width && back_buffer_height == height )
+        return 1;
+
+    destroy_back_buffer ( );
+    if ( width <= 0 || height <= 0 )
+        return 0;
+
+    dc = CreateCompatibleDC ( reference_dc );
+    if ( ! dc )
+        return 0;
+
+    bitmap = CreateCompatibleBitmap ( reference_dc, width, height );
+    if ( ! bitmap )
+    {
+        DeleteDC ( dc );
+        return 0;
+    }
+
+    original_bitmap = ( HBITMAP ) SelectObject ( dc, bitmap );
+    if ( ! original_bitmap || original_bitmap == ( HBITMAP ) HGDI_ERROR )
+    {
+        DeleteObject ( bitmap );
+        DeleteDC ( dc );
+        return 0;
+    }
+
+    back_buffer_dc = dc;
+    back_buffer_bitmap = bitmap;
+    back_buffer_original_bitmap = original_bitmap;
+    back_buffer_width = width;
+    back_buffer_height = height;
+    return 1;
+}
+
 static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, LPARAM lparam )
 {
     switch ( message )
@@ -1344,30 +1441,34 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             PAINTSTRUCT paint;
             RECT client;
             HDC dc = BeginPaint ( window, & paint );
-            HDC memory_dc;
-            HBITMAP bitmap;
-            HBITMAP previous_bitmap;
+            int width;
+            int height;
+
             GetClientRect ( window, & client );
-            memory_dc = CreateCompatibleDC ( dc );
-            bitmap = memory_dc ? CreateCompatibleBitmap ( dc, client.right - client.left,
-                                                          client.bottom - client.top ) : NULL;
-            if ( ! memory_dc || ! bitmap )
+            width = client.right - client.left;
+            height = client.bottom - client.top;
+            if ( ! ensure_back_buffer ( dc, width, height ) )
                 draw_interface ( dc, & client );
             else
             {
-                previous_bitmap = ( HBITMAP ) SelectObject ( memory_dc, bitmap );
-                if ( ! previous_bitmap || previous_bitmap == ( HBITMAP ) HGDI_ERROR )
-                    draw_interface ( dc, & client );
-                else
+                int saved_dc = SaveDC ( back_buffer_dc );
+
+                if ( saved_dc )
                 {
-                    draw_interface ( memory_dc, & client );
-                    BitBlt ( dc, 0, 0, client.right - client.left, client.bottom - client.top,
-                             memory_dc, 0, 0, SRCCOPY );
-                    SelectObject ( memory_dc, previous_bitmap );
+                    IntersectClipRect ( back_buffer_dc, paint.rcPaint.left, paint.rcPaint.top,
+                                        paint.rcPaint.right, paint.rcPaint.bottom );
+                    draw_interface ( back_buffer_dc, & client );
+                    RestoreDC ( back_buffer_dc, saved_dc );
                 }
+                else
+                    draw_interface ( back_buffer_dc, & client );
+
+                if ( ! BitBlt ( dc, paint.rcPaint.left, paint.rcPaint.top,
+                                paint.rcPaint.right - paint.rcPaint.left,
+                                paint.rcPaint.bottom - paint.rcPaint.top,
+                                back_buffer_dc, paint.rcPaint.left, paint.rcPaint.top, SRCCOPY ) )
+                    draw_interface ( dc, & client );
             }
-            if ( bitmap ) DeleteObject ( bitmap );
-            if ( memory_dc ) DeleteDC ( memory_dc );
             EndPaint ( window, & paint );
             return 0;
         }
@@ -1466,9 +1567,12 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             }
             if ( group != hovered_group || sentence != hovered_sentence )
             {
+                invalidate_group_tab ( window, hovered_group );
+                invalidate_group_tab ( window, group );
+                invalidate_sentence_card ( window, hovered_sentence );
+                invalidate_sentence_card ( window, sentence );
                 hovered_group = group;
                 hovered_sentence = sentence;
-                InvalidateRect ( window, NULL, FALSE );
             }
             if ( ! tracking_mouse )
             {
@@ -1488,8 +1592,9 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             tracking_mouse = 0;
             if ( hovered_group >= 0 || hovered_sentence >= 0 )
             {
+                invalidate_group_tab ( window, hovered_group );
+                invalidate_sentence_card ( window, hovered_sentence );
                 hovered_group = hovered_sentence = -1;
-                InvalidateRect ( window, NULL, FALSE );
             }
             return 0;
 
@@ -1712,6 +1817,7 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             return 0;
 
         case WM_DESTROY:
+            destroy_back_buffer ( );
             destroy_fonts ( );
             PostQuitMessage ( 0 );
             return 0;
