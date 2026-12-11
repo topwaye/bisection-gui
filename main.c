@@ -19,10 +19,9 @@
  *
  * negation flips a value by marking the value as false with a negation marker to turn the value into its opposite meaning.
  *
- * note: a predicate can express a complete meaning on its own without the help of other words. in English, there are only 2 predicates,
- *       'do' and 'be', which have already degenerated into break syllables, so we no longer use the predicate concept. instead, we use
- *       the complement concept.
- * note: the structure for a negative statement is 'subject + NOT + complement', where 'NOT' is a break syllable version of 'not',
+ * note: in English, there are only 2 predicates, 'do' and 'be', which have already degenerated into break syllables, so we no longer
+ *       use the predicate concept. instead, we use the complement concept.
+ * note: the structure for a negative sentence is 'NOT ( subject * complement )', where 'NOT' is a break syllable version of 'not',
  *       that is, both 'don't' and 'aren't' are equivalent to 'NOT'!
  *
  * in ancient times, there were no subjects, only complement-object phrases. in modern times, when constructing a sentence, we need
@@ -31,20 +30,22 @@
  * the language formula for English is as follows:
  *
  *              +
- *     +        S
- *     C        C          O
- *    ---  =>  ---  =>  + -----
- *     O        O          S C
+ *     +        S       +-------------------+
+ *     C        C       |          O        |
+ *    ---  =>  ---  =>  |      + -----      |
+ *     O        O       |         S C       |
+ *                      +-------------------+
  *
  * the language formula extension for English is as follows:
  *
  *              +
  *     +        S
  *     +        +
- *     +        +
- *     C        C          O
- *    ---  =>  ---  =>  + -------------
- *     O        O          S ( + + C )
+ *     +        +       +-------------------+
+ *     C        C       |          O        |
+ *    ---  =>  ---  =>  |  + -------------  |
+ *     O        O       |     S ( + + C )   |
+ *                      +-------------------+
  *
  *  +: a break syllable, like 'do' or 'be'.
  *  S: a subject.
@@ -55,42 +56,43 @@
  *
  * 1. who are you ?
  *
- *      #            #
- *    ----- => + ---------
- *    + who      you * who
+ *          #
+ *    + ---------
+ *      you * who
  *
  * 2. what do you think you play ?
- *                                                          what
- *                                                       ----------
- *       #     what           #            what          you * play
- *    -------; ----; => + ----------- * ---------- => + ------------
- *    + think  play       you * think   you * play       you * think
+ *                                        what
+ *                                     ----------
+ *          #            what          you * play
+ *    + ----------- * ---------- => + ------------
+ *      you * think   you * play       you * think
  *
  * 3. don't you want me to play with him ?
- *                                                                            him
- *                                                                            ----
- *      me      #     him           me         #      him           me        with
- *    ------; ------; ---- => - ---------- * ------ * ---- => - ---------- * ------
- *    - want  + play  with      you * want   + play   with      you * want   + play
+ *                                                    him
+ *                                                    ----
+ *          me         #      him           me        with
+ *    - ---------- * ------ * ---- => - ---------- * ------
+ *      you * want   + play   with      you * want   + play
  *
  * 4. my love shall in my verse ever live young.
  *
- *    my + verse        young                                young                                       young                my + verse
- *    ----------; -----------------; => + -------------------------------------------- => + ------------------------------- * ----------
- *        in      + ( ever + live )                       my + verse                        ( my + love ) * ( ever + live )       in
- *                                        ( my + love ) * ---------- * ( ever + live )
- *                                                            in
+ *                         young                                       young                my + verse
+ *    + -------------------------------------------- => + ------------------------------- * ----------
+ *                      my + verse                        ( my + love ) * ( ever + live )       in
+ *      ( my + love ) * ---------- * ( ever + live )
+ *                          in
+ *
  * 5. would you have been playing cards ?
  *
- *        cards                  cards
- *    ------------- => + ---------------------
- *    + + + playing      you * ( + + playing )
+ *              cards
+ *    + ---------------------
+ *      you * ( + + playing )
  *
  * 6. don't be bad.
  *
- *       #                 #
- *    ------- => - -------------------
- *    - + bad      [ you ] * ( + bad )
+ *              #
+ *    - -------------------
+ *      [ you ] * ( + bad )
  *
  * note: English is multiplication and division. ( the positive and negative signs are transferable in multiplication, while division is
  *       viewed from a Y-axis perspective rather than an X-axis perspective! )
@@ -190,7 +192,7 @@ static void print_banner ( int group )
     console_printf ( "***********************************************************************************************************************\n" );
     console_printf ( "the English formula about how our brains construct sentences, called Bisection, is shown below:\n" );
     console_printf ( "\n" );
-    console_printf ( "     O\n" );
+    console_printf ( "      O\n" );
     console_printf ( "  + -----\n" );
     console_printf ( "     S C\n" );
     console_printf ( "\n" );
