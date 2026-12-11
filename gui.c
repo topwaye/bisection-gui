@@ -314,8 +314,8 @@ static void get_graph_scroll_limits ( const struct sentence_item * item, const R
         if ( bottom > content_bottom ) content_bottom = bottom;
     }
 
-    * maximum_x = content_right - ( viewport -> right - viewport -> left - scale_ui ( 24 ) );
-    * maximum_y = content_bottom - ( viewport -> bottom - viewport -> top - scale_ui ( 22 ) );
+    * maximum_x = content_right - ( viewport -> right - viewport -> left );
+    * maximum_y = content_bottom - ( viewport -> bottom - viewport -> top );
     if ( * maximum_x < 0 ) * maximum_x = 0;
     if ( * maximum_y < 0 ) * maximum_y = 0;
 }
@@ -1025,9 +1025,16 @@ static void draw_sentence_list ( HDC dc, RECT panel, int left_width )
     int i;
     int x = panel.left + scale_ui ( 14 );
     int card_width = left_width - scale_ui ( 28 );
-    int y = scale_ui ( LIST_TOP ) - list_scroll;
+    int stride = scale_ui ( CARD_STRIDE );
+    int viewport_height = panel.bottom - scale_ui ( 12 ) - scale_ui ( LIST_TOP );
+    int first_sentence = list_scroll / stride;
+    int last_sentence = ( list_scroll + viewport_height + stride - 1 ) / stride;
+    int y = scale_ui ( LIST_TOP ) - list_scroll + first_sentence * stride;
     int saved_dc;
     char count_text [ 64 ];
+
+    if ( last_sentence > sentence_counts [ active_group ] )
+        last_sentence = sentence_counts [ active_group ];
 
     sprintf_s ( count_text, sizeof ( count_text ), "%d generated sentence%s",
                 sentence_counts [ active_group ],
@@ -1038,8 +1045,10 @@ static void draw_sentence_list ( HDC dc, RECT panel, int left_width )
                 RGB ( 148, 163, 184 ), small_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
 
     saved_dc = SaveDC ( dc );
+    if ( ! saved_dc )
+        return;
     IntersectClipRect ( dc, panel.left + 1, scale_ui ( LIST_TOP ), panel.right - 1, panel.bottom - scale_ui ( 12 ) );
-    for ( i = 0; i < sentence_counts [ active_group ]; i ++ )
+    for ( i = first_sentence; i < last_sentence; i ++ )
     {
         RECT card = { x, y, x + card_width, y + scale_ui ( 56 ) };
         RECT number_rect = { x + scale_ui ( 12 ), y + scale_ui ( 8 ), x + scale_ui ( 43 ), y + scale_ui ( 48 ) };
@@ -1117,6 +1126,8 @@ static void draw_graph ( HDC dc, RECT panel )
     item = & sentence_items [ active_group ] [ selected_sentence ];
     get_graph_scrollbars ( item, & bounds, & scrollbars );
     saved_dc = SaveDC ( dc );
+    if ( ! saved_dc )
+        return;
     IntersectClipRect ( dc, scrollbars.viewport.left, scrollbars.viewport.top,
                         scrollbars.viewport.right, scrollbars.viewport.bottom );
 
@@ -1743,6 +1754,8 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             RECT client;
             int delta = GET_WHEEL_DELTA_WPARAM ( wparam );
             struct gui_layout layout;
+            int scroll_before;
+            int hover_before;
 
             point.x = GET_X_LPARAM ( lparam );
             point.y = GET_Y_LPARAM ( lparam );
@@ -1753,22 +1766,33 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                  point.y >= layout.list_viewport.top && point.y < layout.list_viewport.bottom )
             {
                 int viewport_height = layout.list_viewport.bottom - layout.list_viewport.top;
+                scroll_before = list_scroll;
+                hover_before = hovered_sentence;
                 list_scroll -= MulDiv ( delta, scale_ui ( CARD_STRIDE ), WHEEL_DELTA );
                 list_scroll = clamp ( list_scroll, 0, get_list_scroll_limit ( viewport_height ) );
                 hovered_sentence = sentence_at_point ( point, & layout );
+                if ( list_scroll != scroll_before || hovered_sentence != hover_before )
+                    InvalidateRect ( window, & layout.list_viewport, FALSE );
+                return 0;
             }
             else if ( point.x >= layout.graph_viewport.left && point.x < layout.graph_viewport.right &&
                       point.y >= layout.graph_viewport.top && point.y < layout.graph_viewport.bottom &&
                       ( GetKeyState ( VK_SHIFT ) & 0x8000 ) )
             {
+                scroll_before = graph_scroll_x;
                 scroll_graph_by ( window, 1, -MulDiv ( delta, scale_ui ( 72 ), WHEEL_DELTA ) );
+                if ( graph_scroll_x != scroll_before )
+                    InvalidateRect ( window, & layout.graph_viewport, FALSE );
+                return 0;
             }
             else if ( point.x >= layout.graph_viewport.left && point.x < layout.graph_viewport.right &&
                       point.y >= layout.graph_viewport.top && point.y < layout.graph_viewport.bottom )
             {
+                scroll_before = graph_scroll_y;
                 scroll_graph_by ( window, 0, -MulDiv ( delta, scale_ui ( 72 ), WHEEL_DELTA ) );
+                if ( graph_scroll_y != scroll_before )
+                    InvalidateRect ( window, & layout.graph_viewport, FALSE );
             }
-            InvalidateRect ( window, NULL, FALSE );
             return 0;
         }
 
