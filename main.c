@@ -29,23 +29,26 @@
  *
  * the language formula for English is as follows:
  *
- *              +
- *     +        S       +-------------------+
- *     C        C       |          O        |
- *    ---  =>  ---  =>  |      + -----      |
- *     O        O       |         S C       |
- *                      +-------------------+
+ *                   +-----------+
+ *            +      |     O     |
+ *     +      S      +-----------+
+ *     C  =>  C  =>  |     +     |
+ *     O      O      +-----+-----+
+ *                   |  S  |  C  |
+ *                   +-----+-----+
  *
  * the language formula extension for English is as follows:
  *
- *              +
- *     +        S
- *     +        +
- *     +        +       +-------------------+
- *     C        C       |          O        |
- *    ---  =>  ---  =>  |  + -------------  |
- *     O        O       |     S ( + + C )   |
- *                      +-------------------+
+ *            +
+ *     +      S      +-----------+
+ *     +      +      |     O     |
+ *     +      +      +-----------+
+ *     C  =>  C  =>  |     +     |
+ *     O      O      +-----+-----+
+ *                   |     |  +  |
+ *                   |     |  +  |
+ *                   |  S  |  C  |
+ *                   +-----+-----+
  *
  *  +: a break syllable, like 'do' or 'be'.
  *  S: a subject.
@@ -56,43 +59,49 @@
  *
  * 1. who are you ?
  *
- *          #
- *    + ---------
- *      you * who
+ *        #
+ *    +++++++++
+ *    you * who
  *
  * 2. what do you think you play ?
- *                                        what
- *                                     ----------
- *          #            what          you * play
- *    + ----------- * ---------- => + ------------
- *      you * think   you * play       you * think
+ *
+ *                                   what
+ *                                ++++++++++
+ *         #           what       you * play
+ *    +++++++++++ * ++++++++++ => +++++++++++
+ *    you * think   you * play    you * think
  *
  * 3. don't you want me to play with him ?
- *                                                    him
- *                                                    ----
- *          me         #      him           me        with
- *    - ---------- * ------ * ---- => - ---------- * ------
- *      you * want   + play   with      you * want   + play
+ *
+ *                                             him
+ *                                             ++++
+ *        me        #     him         me       with
+ *    ---------- * ++++ * ++++ => ---------- * ++++
+ *    you * want    +     with    you * want    + 
+ *                 play                        play
  *
  * 4. my love shall in my verse ever live young.
  *
- *                         young                                       young                my + verse
- *    + -------------------------------------------- => + ------------------------------- * ----------
- *                      my + verse                        ( my + love ) * ( ever + live )       in
- *      ( my + love ) * ---------- * ( ever + live )
- *                          in
+ *                       young                                     young                my + verse
+ *    ++++++++++++++++++++++++++++++++++++++++++++ => +++++++++++++++++++++++++++++++ * ++++++++++
+ *                    my + verse                      ( my + love ) * ( ever + live )       in
+ *    ( my + love ) * ++++++++++ * ( ever + live )
+ *                        in
  *
  * 5. would you have been playing cards ?
  *
- *              cards
- *    + ---------------------
- *      you * ( + + playing )
+ *        cards
+ *    +++++++++++++
+ *             +
+ *             +
+ *    you * playing
  *
  * 6. don't be bad.
  *
- *              #
- *    - -------------------
- *      [ you ] * ( + bad )
+ *          #
+ *    -------------
+ *               +
+ *    [ you ] * bad
  *
  * note: English is multiplication and division. ( the positive and negative signs are transferable in multiplication, while division is
  *       viewed from a Y-axis perspective rather than an X-axis perspective! )
@@ -192,16 +201,20 @@ static void print_banner ( int group )
     console_printf ( "***********************************************************************************************************************\n" );
     console_printf ( "the English formula about how our brains construct sentences, called Bisection, is shown below:\n" );
     console_printf ( "\n" );
-    console_printf ( "      O\n" );
-    console_printf ( "  + -----\n" );
-    console_printf ( "     S C\n" );
+    console_printf ( "  +-----------+\n" );
+    console_printf ( "  |     O     |\n" );
+    console_printf ( "  +-----------+\n" );
+    console_printf ( "  |     +     |\n" );
+    console_printf ( "  +-----+-----+\n" );
+    console_printf ( "  |  S  |  C  |\n" );
+    console_printf ( "  +-----+-----+\n" );
     console_printf ( "\n" );
     console_printf ( " +: a break syllable, like 'do' or 'be'.\n" );
     console_printf ( " S: a subject.\n" );
     console_printf ( " C: a complement, which can be a verb, preposition, adjective, or noun, overlaid with break syllables.\n" );
     console_printf ( " O: an object.\n" );
     console_printf ( "\n" );
-    console_printf ( "copyright (C) 2026.12.9 TOP WAYE topwaye@hotmail.com\n" );
+    console_printf ( "copyright (C) 2026.12.13 TOP WAYE topwaye@hotmail.com\n" );
     console_printf ( "***********************************************************************************************************************\n" );
 }
 
