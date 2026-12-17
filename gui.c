@@ -254,10 +254,15 @@ static void get_layout ( const RECT * client, struct gui_layout * layout )
     int left = scale_ui ( 20 );
     int gap = scale_ui ( 14 );
     int right_margin = scale_ui ( 20 );
-    int left_width = width * 36 / 100;
-    int maximum_left_width = width - left - gap - right_margin - scale_ui ( 420 );
+    int minimum_left_width = scale_ui ( 240 );
+    int minimum_right_width = scale_ui ( 420 );
+    int preferred_left_width = width * 36 / 100;
+    int maximum_left_width = width - left - gap - right_margin - minimum_right_width;
+    int left_width;
 
-    left_width = clamp ( left_width, scale_ui ( 240 ), maximum_left_width );
+    if ( maximum_left_width < minimum_left_width )
+        maximum_left_width = minimum_left_width;
+    left_width = clamp ( preferred_left_width, minimum_left_width, maximum_left_width );
     layout -> left_panel.left = left;
     layout -> left_panel.top = scale_ui ( PANEL_TOP );
     layout -> left_panel.right = left + left_width;
@@ -754,6 +759,7 @@ static void capture_sentence ( struct en_content * content, jump_t renderer )
     capturing_item = item;
     set_print_sink ( capture_output );
     renderer ( 0, content );
+    print_buffer_flush ( );
     capturing_item = NULL;
     length = strlen ( item -> text );
     while ( length && ( item -> text [ length - 1 ] == ' ' ||
@@ -1738,6 +1744,17 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             graph_scrollbar_drag = GRAPH_SCROLLBAR_NONE;
             return 0;
 
+        case WM_CANCELMODE:
+        case WM_KILLFOCUS:
+            if ( list_scrollbar_drag || graph_scrollbar_drag != GRAPH_SCROLLBAR_NONE )
+            {
+                list_scrollbar_drag = 0;
+                graph_scrollbar_drag = GRAPH_SCROLLBAR_NONE;
+                ReleaseCapture ( );
+                InvalidateRect ( window, NULL, FALSE );
+            }
+            return 0;
+
         case WM_MOUSEWHEEL:
         {
             POINT point;
@@ -1848,8 +1865,12 @@ int launch_gui ( void )
     MSG message;
     int group;
     BOOL message_result;
+    UINT initial_dpi;
 
     SetProcessDpiAwarenessContext ( DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 );
+    initial_dpi = GetDpiForSystem ( );
+    if ( ! initial_dpi )
+        initial_dpi = 96;
 
     memset ( & window_class, 0, sizeof ( window_class ) );
     window_class.lpfnWndProc = window_proc;
@@ -1868,7 +1889,8 @@ int launch_gui ( void )
         collect_group ( group );
 
     main_window = CreateWindowExA ( 0, WINDOW_CLASS_NAME, "Bisection - sentence structure explorer",
-                                    WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1240, 820,
+                                    WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
+                                    MulDiv ( 1240, initial_dpi, 96 ), MulDiv ( 820, initial_dpi, 96 ),
                                     NULL, NULL, window_class.hInstance, NULL );
     if ( ! main_window )
     {

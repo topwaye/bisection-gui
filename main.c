@@ -105,6 +105,7 @@
 
 static HANDLE console_output;
 static int owns_console_output;
+static int owns_console_window;
 static DWORD console_output_error;
 
 static int write_console_bytes ( const char * text, DWORD length )
@@ -234,7 +235,7 @@ static int open_console_output ( void )
     DWORD output_type = output != NULL && output != INVALID_HANDLE_VALUE
                         ? GetFileType ( output ) : FILE_TYPE_UNKNOWN;
 
-    if ( output_type != FILE_TYPE_UNKNOWN && output_type != 0 )
+    if ( output_type != FILE_TYPE_UNKNOWN )
     {
         console_output = output;
         return 1;
@@ -250,7 +251,37 @@ static int open_console_output ( void )
     return 1;
 }
 
-int WINAPI WinMain ( HINSTANCE instance, HINSTANCE previous, LPSTR command_line, int show_command )
+static void close_console_output ( void )
+{
+    if ( owns_console_output )
+    {
+        CloseHandle ( console_output );
+        console_output = INVALID_HANDLE_VALUE;
+        owns_console_output = 0;
+    }
+    if ( owns_console_window )
+    {
+        FreeConsole ( );
+        owns_console_window = 0;
+    }
+}
+
+static void show_group_argument_error ( void )
+{
+    int count = get_func_group_count ( );
+    char message [ 160 ];
+
+    if ( count > 0 )
+        sprintf_s ( message, sizeof ( message ),
+                    "Specify one group number from 0 to %d.", count - 1 );
+    else
+        sprintf_s ( message, sizeof ( message ), "No sentence groups are available." );
+
+    MessageBoxA ( NULL, message, "Bisection", MB_OK | MB_ICONERROR );
+}
+
+int WINAPI WinMain ( _In_ HINSTANCE instance, _In_opt_ HINSTANCE previous,
+                    _In_ LPSTR command_line, _In_ int show_command )
 {
     int group;
     int result;
@@ -268,7 +299,7 @@ int WINAPI WinMain ( HINSTANCE instance, HINSTANCE previous, LPSTR command_line,
         {
             if ( ! parse_group_argument ( argument, & group ) )
             {
-                MessageBoxA ( NULL, "Specify one group number from 0 to 4.", "Bisection", MB_OK | MB_ICONERROR );
+                show_group_argument_error ( );
                 return 1;
             }
 
@@ -282,6 +313,7 @@ int WINAPI WinMain ( HINSTANCE instance, HINSTANCE previous, LPSTR command_line,
                         MessageBoxA ( NULL, "Unable to create a console.", "Bisection", MB_OK | MB_ICONERROR );
                         return 1;
                     }
+                    owns_console_window = 1;
                 }
                 else if ( error != ERROR_ACCESS_DENIED )
                 {
@@ -298,6 +330,7 @@ int WINAPI WinMain ( HINSTANCE instance, HINSTANCE previous, LPSTR command_line,
                             "Unable to open console output (Windows error %lu).",
                             ( unsigned long ) error );
                 MessageBoxA ( NULL, message, "Bisection", MB_OK | MB_ICONERROR );
+                close_console_output ( );
                 return 1;
             }
 
@@ -307,8 +340,6 @@ int WINAPI WinMain ( HINSTANCE instance, HINSTANCE previous, LPSTR command_line,
             result = run ( group );
             print_buffer_flush ( );
             set_print_sink ( NULL );
-            if ( owns_console_output )
-                CloseHandle ( console_output );
             if ( console_output_error )
             {
                 char message [ 160 ];
@@ -316,8 +347,10 @@ int WINAPI WinMain ( HINSTANCE instance, HINSTANCE previous, LPSTR command_line,
                             "Unable to write console output (Windows error %lu).",
                             ( unsigned long ) console_output_error );
                 MessageBoxA ( NULL, message, "Bisection", MB_OK | MB_ICONERROR );
+                close_console_output ( );
                 return 1;
             }
+            close_console_output ( );
             return result == 0 ? 0 : 1;
         }
     }
