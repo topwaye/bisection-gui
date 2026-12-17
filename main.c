@@ -19,36 +19,31 @@
  *
  * negation flips a value by marking the value as false with a negation marker to turn the value into its opposite meaning.
  *
+ * note: 'do' and 'be' have the same meaning of 'merge', and their negative forms mean 'not merge'!
  * note: in English, there are only 2 predicates, 'do' and 'be', which have already degenerated into break syllables, so we no longer
  *       use the predicate concept. instead, we use the complement concept.
- * note: the structure for a negative sentence is 'NOT ( subject * complement )', where 'NOT' is a break syllable version of 'not',
- *       that is, both 'don't' and 'aren't' are equivalent to 'NOT'!
+ * note: the structure for a negative sentence is 'subject NOT', where 'NOT' is a break syllable version of 'not', that is,
+ *       both 'don't' and 'aren't' are equivalent to 'NOT'.
  *
  * in ancient times, there were no subjects, only complement-object phrases. in modern times, when constructing a sentence, we need
- * to insert a subject into these complement-object phrases.
+ * to add a subject to these complement-object phrases.
  *
  * the language formula for English is as follows:
  *
- *                   +-----------+
- *            +      |     O     |
- *     +      S      +-----------+
- *     C  =>  C  =>  |     +     |
- *     O      O      +-----+-----+
- *                   |  S  |  C  |
- *                   +-----+-----+
+ *            S
+ *     +      +                  +          +S |
+ *     C  =>  C  =>  S+C(O)  =>  SC(O)  =>   C | O
+ *     O      O
+ *
  *
  * the language formula extension for English is as follows:
  *
- *            +
- *     +      S      +-----------+
- *     +      +      |     O     |
- *     +      +      +-----------+
- *     C  =>  C  =>  |     +     |
- *     O      O      +-----+-----+
- *                   |     |  +  |
- *                   |     |  +  |
- *                   |  S  |  C  |
- *                   +-----+-----+
+ *            S
+ *     +      +
+ *     +      +        +          +
+ *     +      +        +         ++          +S |
+ *     C  =>  C  =>  S+C(O)  =>  SC(O)  =>  ++C | O
+ *     O      O
  *
  *  +: a break syllable, like 'do' or 'be'.
  *  S: a subject.
@@ -59,52 +54,39 @@
  *
  * 1. who are you ?
  *
- *        #
- *    +++++++++
- *    you * who
+ *             +you |
+ *              who |
  *
  * 2. what do you think you play ?
  *
- *                                   what
- *                                ++++++++++
- *         #           what       you * play
- *    +++++++++++ * ++++++++++ => +++++++++++
- *    you * think   you * play    you * think
+ *             +you |
+ *            think |
+ *              you |
+ *             play | what
  *
  * 3. don't you want me to play with him ?
  *
- *                                             him
- *                                             ++++
- *        me        #     him         me       with
- *    ---------- * ++++ * ++++ => ---------- * ++++
- *    you * want    +     with    you * want    + 
- *                 play                        play
+ *             -you |
+ *             want | me
+ *            +play |
+ *             with | him
  *
  * 4. my love shall in my verse ever live young.
  *
- *                       young                                     young                my + verse
- *    ++++++++++++++++++++++++++++++++++++++++++++ => +++++++++++++++++++++++++++++++ * ++++++++++
- *                    my + verse                      ( my + love ) * ( ever + live )       in
- *    ( my + love ) * ++++++++++ * ( ever + live )
- *                        in
+ *         +my love |
+ +    in | my verse |
+ *        ever live | young
  *
  * 5. would you have been playing cards ?
  *
- *        cards
- *    +++++++++++++
- *             +
- *             +
- *    you * playing
+ *             +you |
+ *        ++playing | cards
  *
  * 6. don't be bad.
  *
- *          #
- *    -------------
- *               +
- *    [ you ] * bad
+ *           -[you] |
+ *             +bad |
  *
- * note: English is multiplication and division. ( the positive and negative signs are transferable in multiplication, while division is
- *       viewed from a Y-axis perspective rather than an X-axis perspective! )
  * note: all the thinking in our brains is just mathematical permutations and combinations.
  *
  * https://github.com/topwaye/bisection-gui
@@ -201,20 +183,15 @@ static void print_banner ( int group )
     console_printf ( "***********************************************************************************************************************\n" );
     console_printf ( "the English formula about how our brains construct sentences, called Bisection, is shown below:\n" );
     console_printf ( "\n" );
-    console_printf ( "  +-----------+\n" );
-    console_printf ( "  |     O     |\n" );
-    console_printf ( "  +-----------+\n" );
-    console_printf ( "  |     +     |\n" );
-    console_printf ( "  +-----+-----+\n" );
-    console_printf ( "  |  S  |  C  |\n" );
-    console_printf ( "  +-----+-----+\n" );
+    console_printf ( "   +S |\n" );
+    console_printf ( "    C | O\n" );
     console_printf ( "\n" );
     console_printf ( " +: a break syllable, like 'do' or 'be'.\n" );
     console_printf ( " S: a subject.\n" );
     console_printf ( " C: a complement, which can be a verb, preposition, adjective, or noun, overlaid with break syllables.\n" );
     console_printf ( " O: an object.\n" );
     console_printf ( "\n" );
-    console_printf ( "copyright (C) 2026.12.13 TOP WAYE topwaye@hotmail.com\n" );
+    console_printf ( "copyright (C) 2026.12.17 TOP WAYE topwaye@hotmail.com\n" );
     console_printf ( "***********************************************************************************************************************\n" );
 }
 

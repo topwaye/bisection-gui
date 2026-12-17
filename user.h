@@ -19,36 +19,31 @@
  *
  * negation flips a value by marking the value as false with a negation marker to turn the value into its opposite meaning.
  *
+ * note: 'do' and 'be' have the same meaning of 'merge', and their negative forms mean 'not merge'!
  * note: in English, there are only 2 predicates, 'do' and 'be', which have already degenerated into break syllables, so we no longer
  *       use the predicate concept. instead, we use the complement concept.
- * note: the structure for a negative sentence is 'NOT ( subject * complement )', where 'NOT' is a break syllable version of 'not',
- *       that is, both 'don't' and 'aren't' are equivalent to 'NOT'!
+ * note: the structure for a negative sentence is 'subject NOT', where 'NOT' is a break syllable version of 'not', that is,
+ *       both 'don't' and 'aren't' are equivalent to 'NOT'.
  *
  * in ancient times, there were no subjects, only complement-object phrases. in modern times, when constructing a sentence, we need
- * to insert a subject into these complement-object phrases.
+ * to add a subject to these complement-object phrases.
  *
  * the language formula for English is as follows:
  *
- *                   +-----------+
- *            +      |     O     |
- *     +      S      +-----------+
- *     C  =>  C  =>  |     +     |
- *     O      O      +-----+-----+
- *                   |  S  |  C  |
- *                   +-----+-----+
+ *            S
+ *     +      +                  +          +S |
+ *     C  =>  C  =>  S+C(O)  =>  SC(O)  =>   C | O
+ *     O      O
+ *
  *
  * the language formula extension for English is as follows:
  *
- *            +
- *     +      S      +-----------+
- *     +      +      |     O     |
- *     +      +      +-----------+
- *     C  =>  C  =>  |     +     |
- *     O      O      +-----+-----+
- *                   |     |  +  |
- *                   |     |  +  |
- *                   |  S  |  C  |
- *                   +-----+-----+
+ *            S
+ *     +      +
+ *     +      +        +          +
+ *     +      +        +         ++          +S |
+ *     C  =>  C  =>  S+C(O)  =>  SC(O)  =>  ++C | O
+ *     O      O
  *
  *  +: a break syllable, like 'do' or 'be'.
  *  S: a subject.
@@ -59,52 +54,39 @@
  *
  * 1. who are you ?
  *
- *        #
- *    +++++++++
- *    you * who
+ *             +you |
+ *              who |
  *
  * 2. what do you think you play ?
  *
- *                                   what
- *                                ++++++++++
- *         #           what       you * play
- *    +++++++++++ * ++++++++++ => +++++++++++
- *    you * think   you * play    you * think
+ *             +you |
+ *            think |
+ *              you |
+ *             play | what
  *
  * 3. don't you want me to play with him ?
  *
- *                                             him
- *                                             ++++
- *        me        #     him         me       with
- *    ---------- * ++++ * ++++ => ---------- * ++++
- *    you * want    +     with    you * want    + 
- *                 play                        play
+ *             -you |
+ *             want | me
+ *            +play |
+ *             with | him
  *
  * 4. my love shall in my verse ever live young.
  *
- *                       young                                     young                my + verse
- *    ++++++++++++++++++++++++++++++++++++++++++++ => +++++++++++++++++++++++++++++++ * ++++++++++
- *                    my + verse                      ( my + love ) * ( ever + live )       in
- *    ( my + love ) * ++++++++++ * ( ever + live )
- *                        in
+ *         +my love |
+ +    in | my verse |
+ *        ever live | young
  *
  * 5. would you have been playing cards ?
  *
- *        cards
- *    +++++++++++++
- *             +
- *             +
- *    you * playing
+ *             +you |
+ *        ++playing | cards
  *
  * 6. don't be bad.
  *
- *          #
- *    -------------
- *               +
- *    [ you ] * bad
+ *           -[you] |
+ *             +bad |
  *
- * note: English is multiplication and division. ( the positive and negative signs are transferable in multiplication, while division is
- *       viewed from a Y-axis perspective rather than an X-axis perspective! )
  * note: all the thinking in our brains is just mathematical permutations and combinations.
  *
  * https://github.com/topwaye/bisection-gui
@@ -128,80 +110,80 @@
  * note: only complements are overlaid with breakpoints.
  */
 
-extern void insert_1 ( void );
-extern void insert_2 ( void );
-extern void insert_3 ( void );
-extern void insert_4 ( void );
-extern void insert_5 ( void );
+extern void add_1 ( void );
+extern void add_2 ( void );
+extern void add_3 ( void );
+extern void add_4 ( void );
+extern void add_5 ( void );
 
-extern void insert_6 ( void );
-extern void insert_7 ( void );
-extern void insert_8 ( void );
-extern void insert_9 ( void );
-extern void insert_10 ( void );
+extern void add_6 ( void );
+extern void add_7 ( void );
+extern void add_8 ( void );
+extern void add_9 ( void );
+extern void add_10 ( void );
 
-extern void insert_11 ( void );
-extern void insert_12 ( void );
-extern void insert_13 ( void );
-extern void insert_14 ( void );
-extern void insert_15 ( void );
+extern void add_11 ( void );
+extern void add_12 ( void );
+extern void add_13 ( void );
+extern void add_14 ( void );
+extern void add_15 ( void );
 
-extern void insert_16 ( void );
-extern void insert_17 ( void );
-extern void insert_18 ( void );
-extern void insert_19 ( void );
-extern void insert_20 ( void );
+extern void add_16 ( void );
+extern void add_17 ( void );
+extern void add_18 ( void );
+extern void add_19 ( void );
+extern void add_20 ( void );
 
-extern void insert_21 ( void );
-extern void insert_22 ( void );
-extern void insert_23 ( void );
-extern void insert_24 ( void );
-extern void insert_25 ( void );
+extern void add_21 ( void );
+extern void add_22 ( void );
+extern void add_23 ( void );
+extern void add_24 ( void );
+extern void add_25 ( void );
 
-extern void insert_26 ( void );
-extern void insert_27 ( void );
-extern void insert_28 ( void );
-extern void insert_29 ( void );
-extern void insert_30 ( void );
+extern void add_26 ( void );
+extern void add_27 ( void );
+extern void add_28 ( void );
+extern void add_29 ( void );
+extern void add_30 ( void );
 
-extern void insert_31 ( void );
-extern void insert_32 ( void );
-extern void insert_33 ( void );
-extern void insert_34 ( void );
-extern void insert_35 ( void );
+extern void add_31 ( void );
+extern void add_32 ( void );
+extern void add_33 ( void );
+extern void add_34 ( void );
+extern void add_35 ( void );
 
-extern void insert_36 ( void );
-extern void insert_37 ( void );
-extern void insert_38 ( void );
-extern void insert_39 ( void );
-extern void insert_40 ( void );
+extern void add_36 ( void );
+extern void add_37 ( void );
+extern void add_38 ( void );
+extern void add_39 ( void );
+extern void add_40 ( void );
 
-extern void insert_41 ( void );
-extern void insert_42 ( void );
-extern void insert_43 ( void );
-extern void insert_44 ( void );
-extern void insert_45 ( void );
+extern void add_41 ( void );
+extern void add_42 ( void );
+extern void add_43 ( void );
+extern void add_44 ( void );
+extern void add_45 ( void );
 
-extern void insert_46 ( void );
-extern void insert_47 ( void );
-extern void insert_48 ( void );
-extern void insert_49 ( void );
-extern void insert_50 ( void );
+extern void add_46 ( void );
+extern void add_47 ( void );
+extern void add_48 ( void );
+extern void add_49 ( void );
+extern void add_50 ( void );
 
-extern void insert_51 ( void );
-extern void insert_52 ( void );
-extern void insert_53 ( void );
-extern void insert_54 ( void );
-extern void insert_55 ( void );
+extern void add_51 ( void );
+extern void add_52 ( void );
+extern void add_53 ( void );
+extern void add_54 ( void );
+extern void add_55 ( void );
 
-extern void insert_56 ( void );
-extern void insert_57 ( void );
-extern void insert_58 ( void );
-extern void insert_59 ( void );
-extern void insert_60 ( void );
+extern void add_56 ( void );
+extern void add_57 ( void );
+extern void add_58 ( void );
+extern void add_59 ( void );
+extern void add_60 ( void );
 
-extern void insert_61 ( void );
-extern void insert_62 ( void );
-extern void insert_63 ( void );
+extern void add_61 ( void );
+extern void add_62 ( void );
+extern void add_63 ( void );
 
 #endif

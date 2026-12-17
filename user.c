@@ -19,36 +19,31 @@
  *
  * negation flips a value by marking the value as false with a negation marker to turn the value into its opposite meaning.
  *
+ * note: 'do' and 'be' have the same meaning of 'merge', and their negative forms mean 'not merge'!
  * note: in English, there are only 2 predicates, 'do' and 'be', which have already degenerated into break syllables, so we no longer
  *       use the predicate concept. instead, we use the complement concept.
- * note: the structure for a negative sentence is 'NOT ( subject * complement )', where 'NOT' is a break syllable version of 'not',
- *       that is, both 'don't' and 'aren't' are equivalent to 'NOT'!
+ * note: the structure for a negative sentence is 'subject NOT', where 'NOT' is a break syllable version of 'not', that is,
+ *       both 'don't' and 'aren't' are equivalent to 'NOT'.
  *
  * in ancient times, there were no subjects, only complement-object phrases. in modern times, when constructing a sentence, we need
- * to insert a subject into these complement-object phrases.
+ * to add a subject to these complement-object phrases.
  *
  * the language formula for English is as follows:
  *
- *                   +-----------+
- *            +      |     O     |
- *     +      S      +-----------+
- *     C  =>  C  =>  |     +     |
- *     O      O      +-----+-----+
- *                   |  S  |  C  |
- *                   +-----+-----+
+ *            S
+ *     +      +                  +          +S |
+ *     C  =>  C  =>  S+C(O)  =>  SC(O)  =>   C | O
+ *     O      O
+ *
  *
  * the language formula extension for English is as follows:
  *
- *            +
- *     +      S      +-----------+
- *     +      +      |     O     |
- *     +      +      +-----------+
- *     C  =>  C  =>  |     +     |
- *     O      O      +-----+-----+
- *                   |     |  +  |
- *                   |     |  +  |
- *                   |  S  |  C  |
- *                   +-----+-----+
+ *            S
+ *     +      +
+ *     +      +        +          +
+ *     +      +        +         ++          +S |
+ *     C  =>  C  =>  S+C(O)  =>  SC(O)  =>  ++C | O
+ *     O      O
  *
  *  +: a break syllable, like 'do' or 'be'.
  *  S: a subject.
@@ -59,52 +54,39 @@
  *
  * 1. who are you ?
  *
- *        #
- *    +++++++++
- *    you * who
+ *             +you |
+ *              who |
  *
  * 2. what do you think you play ?
  *
- *                                   what
- *                                ++++++++++
- *         #           what       you * play
- *    +++++++++++ * ++++++++++ => +++++++++++
- *    you * think   you * play    you * think
+ *             +you |
+ *            think |
+ *              you |
+ *             play | what
  *
  * 3. don't you want me to play with him ?
  *
- *                                             him
- *                                             ++++
- *        me        #     him         me       with
- *    ---------- * ++++ * ++++ => ---------- * ++++
- *    you * want    +     with    you * want    + 
- *                 play                        play
+ *             -you |
+ *             want | me
+ *            +play |
+ *             with | him
  *
  * 4. my love shall in my verse ever live young.
  *
- *                       young                                     young                my + verse
- *    ++++++++++++++++++++++++++++++++++++++++++++ => +++++++++++++++++++++++++++++++ * ++++++++++
- *                    my + verse                      ( my + love ) * ( ever + live )       in
- *    ( my + love ) * ++++++++++ * ( ever + live )
- *                        in
+ *         +my love |
+ +    in | my verse |
+ *        ever live | young
  *
  * 5. would you have been playing cards ?
  *
- *        cards
- *    +++++++++++++
- *             +
- *             +
- *    you * playing
+ *             +you |
+ *        ++playing | cards
  *
  * 6. don't be bad.
  *
- *          #
- *    -------------
- *               +
- *    [ you ] * bad
+ *           -[you] |
+ *             +bad |
  *
- * note: English is multiplication and division. ( the positive and negative signs are transferable in multiplication, while division is
- *       viewed from a Y-axis perspective rather than an X-axis perspective! )
  * note: all the thinking in our brains is just mathematical permutations and combinations.
  *
  * https://github.com/topwaye/bisection-gui
@@ -131,7 +113,7 @@
  * note: only complements are overlaid with breakpoints.
  */
 
-void insert_1 ( void )
+void add_1 ( void )
 {
     /* forming complement-object segments */
 
@@ -153,7 +135,7 @@ void insert_1 ( void )
         new_word ( word_14 )                /* object zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
 
@@ -165,7 +147,7 @@ void insert_1 ( void )
     new_sentence ( sentence, segment_1, word_12, 0, jump );
 }
 
-void insert_2 ( void )
+void add_2 ( void )
 {
     /* forming complement-object segment 1 */
 
@@ -201,7 +183,7 @@ void insert_2 ( void )
         new_word ( word_12 )                /* object zone */
     );
 
-    /* inserting subject 1 */
+    /* adding subject 1 */
 
     link_words ( 2, segment_2, new_word ( word_b ) );
 
@@ -213,7 +195,7 @@ void insert_2 ( void )
     new_sentence ( sentence + 1, segment_2, word_12, 0, jump );
 }
 
-void insert_3 ( void )
+void add_3 ( void )
 {
     /* forming complement-object segment 1 */
 
@@ -248,7 +230,7 @@ void insert_3 ( void )
         new_word ( word_12 )                /* object zone */
     );
 
-    /* inserting subject 1 */
+    /* adding subject 1 */
 
     link_words ( 3, segment_2, new_word ( word_b ), word_null );
 
@@ -260,7 +242,7 @@ void insert_3 ( void )
     new_sentence ( sentence + 1, segment_2, word_12, 0, jump );
 }
 
-void insert_4 ( void )
+void add_4 ( void )
 {
     /* forming complement-object segments */
 
@@ -284,7 +266,7 @@ void insert_4 ( void )
         new_word ( word_14 )                /* object zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
 
@@ -295,7 +277,7 @@ void insert_4 ( void )
     new_sentence ( sentence, segment_1, NULL, 0, jump );
 }
 
-void insert_5 ( void )
+void add_5 ( void )
 {
     /* forming complement-object segment 1, 2 */
 
@@ -316,7 +298,7 @@ void insert_5 ( void )
         new_word ( word_14 )                /* object zone */
     );
 
-    /* inserting subject 1 */
+    /* adding subject 1 */
 
     link_words_ahead ( 2, segment_1, new_word ( word_b ) );
     segment_1 = word_b;
@@ -343,7 +325,7 @@ void insert_5 ( void )
         word_null                           /* object zone */
     );
 
-    /* inserting subject 2 */
+    /* adding subject 2 */
 
     link_words ( 2, segment_3, new_word ( word_b + 1 ) );
 
@@ -354,7 +336,7 @@ void insert_5 ( void )
     new_sentence ( sentence + 1, segment_3, word_12, 0, jump );
 }
 
-void insert_6 ( void )
+void add_6 ( void )
 {
     /* forming a complement-object segment */
 
@@ -368,7 +350,7 @@ void insert_6 ( void )
         new_word ( word_14 )                /* object zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words_ahead ( 2, segment_1, new_word ( word_b ) );
     segment_1 = word_b;
@@ -380,7 +362,7 @@ void insert_6 ( void )
     new_sentence ( sentence, segment_1, NULL, 0, jump );
 }
 
-void insert_7 ( void )
+void add_7 ( void )
 {
     /* forming a complement-object segment */
 
@@ -399,7 +381,7 @@ void insert_7 ( void )
     new_sentence ( sentence, segment_1, NULL, 0, jump );
 }
 
-void insert_8 ( void )
+void add_8 ( void )
 {
     /* forming a complement-object segment */
 
@@ -413,7 +395,7 @@ void insert_8 ( void )
         new_word ( word_19 )                /* complement zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     struct en_word word_0 [ ] = { { "(you)" } };
 
@@ -426,7 +408,7 @@ void insert_8 ( void )
     new_sentence ( sentence, segment_1, NULL, 0, jump );
 }
 
-void insert_9 ( void )
+void add_9 ( void )
 {
     /* forming complement-object segment 1 */
 
@@ -464,7 +446,7 @@ void insert_9 ( void )
         new_word ( word_25 )                /* object zone */
     );
 
-    /* inserting subject 1 */
+    /* adding subject 1 */
 
     link_words_ahead ( 3, segment_2, new_word ( word_21 + 1 ), new_word ( word_31 ) );
     segment_2 = word_21 + 1;
@@ -476,7 +458,7 @@ void insert_9 ( void )
     new_sentence ( sentence + 1, segment_2, NULL, 0, jump );
 }
 
-void insert_10 ( void )
+void add_10 ( void )
 {
     /* forming complement-object segments */
 
@@ -504,7 +486,7 @@ void insert_10 ( void )
         new_word ( word_28 )                /* complement zone */
     );
 
-    /* inserting subjects */
+    /* adding subjects */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
     link_words ( 2, segment_3, new_word ( word_b + 1 ) );
@@ -516,7 +498,7 @@ void insert_10 ( void )
     new_sentence ( sentence, segment_1, NULL, 0, jump );
 }
 
-void insert_11 ( void )
+void add_11 ( void )
 {
     /* forming a complement-object segment */
 
@@ -529,7 +511,7 @@ void insert_11 ( void )
         new_word ( word_30 )                /* complement zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_c ) );
 
@@ -540,7 +522,7 @@ void insert_11 ( void )
     new_sentence ( sentence, segment_1, word_30, 0, jump );
 }
 
-void insert_12 ( void )
+void add_12 ( void )
 {
     /* forming a complement-object segment */
 
@@ -553,7 +535,7 @@ void insert_12 ( void )
         new_word ( word_19 )                /* complement zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words_ahead ( 2, segment_1, new_word ( word_30 ) );
     segment_1 = word_30;
@@ -565,7 +547,7 @@ void insert_12 ( void )
     new_sentence ( sentence, segment_1, NULL, 0, jump );
 }
 
-void insert_13 ( void )
+void add_13 ( void )
 {
     /* forming complement-object segments */
 
@@ -587,7 +569,7 @@ void insert_13 ( void )
         new_word ( word_30 )                /* complement zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
 
@@ -598,7 +580,7 @@ void insert_13 ( void )
     new_sentence ( sentence, segment_1, word_30, 0, jump );
 }
 
-void insert_14 ( void )
+void add_14 ( void )
 {
     /* forming complement-object segments */
 
@@ -620,7 +602,7 @@ void insert_14 ( void )
         new_word ( word_30 )                /* object zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
 
@@ -631,7 +613,7 @@ void insert_14 ( void )
     new_sentence ( sentence, segment_1, word_30, 0, jump );
 }
 
-void insert_with_starting_point ( struct en_word * starting )
+void add_with_starting_point ( struct en_word * starting )
 {
     /* forming complement-object segments */
 
@@ -660,7 +642,7 @@ void insert_with_starting_point ( struct en_word * starting )
         new_word ( word_30 )                /* object zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
 
@@ -671,17 +653,17 @@ void insert_with_starting_point ( struct en_word * starting )
     new_sentence ( sentence, segment_1, starting, 0, jump );
 }
 
-void insert_15 ( void )
+void add_15 ( void )
 {
-    insert_with_starting_point ( word_30 );
+    add_with_starting_point ( word_30 );
 }
 
-void insert_16 ( void )
+void add_16 ( void )
 {
-    insert_with_starting_point ( word_29 );
+    add_with_starting_point ( word_29 );
 }
 
-void insert_17 ( void )
+void add_17 ( void )
 {
     /* forming complement-object segments */
 
@@ -703,7 +685,7 @@ void insert_17 ( void )
         new_word ( word_33 )                /* complement zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
 
@@ -715,7 +697,7 @@ void insert_17 ( void )
     new_sentence ( sentence, segment_1, NULL, 0, jump );
 }
 
-void insert_18 ( void )
+void add_18 ( void )
 {
     /* forming complement-object segments */
 
@@ -736,7 +718,7 @@ void insert_18 ( void )
         segment_2                           /* object zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
 
@@ -747,7 +729,7 @@ void insert_18 ( void )
     new_sentence ( sentence, segment_1, word_12, 0, jump );
 }
 
-void insert_19 ( void )
+void add_19 ( void )
 {
     /* forming complement-object segments */
 
@@ -769,7 +751,7 @@ void insert_19 ( void )
         new_word ( word_30 )                /* object zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
 
@@ -780,7 +762,7 @@ void insert_19 ( void )
     new_sentence ( sentence, segment_1, word_30, 0, jump );
 }
 
-void insert_20 ( void )
+void add_20 ( void )
 {
     /* forming complement-object segment 1 */
 
@@ -793,7 +775,7 @@ void insert_20 ( void )
         new_word ( word_30 )                /* complement zone */
     );
 
-    /* inserting subject 1 */
+    /* adding subject 1 */
 
     link_words_ahead ( 2, segment_1, new_word ( word_b ) );
     segment_1 = word_b;
@@ -819,7 +801,7 @@ void insert_20 ( void )
         word_null                           /* complement zone */
     );
 
-    /* inserting subject 2 */
+    /* adding subject 2 */
 
     link_words ( 2, segment_2, new_word ( word_b + 1 ) );
 
@@ -830,7 +812,7 @@ void insert_20 ( void )
     new_sentence ( sentence + 1, segment_2, NULL, 0, jump );
 }
 
-void insert_21 ( void )
+void add_21 ( void )
 {
     /* forming complement-object segment 1 */
 
@@ -843,7 +825,7 @@ void insert_21 ( void )
         new_word ( word_40 )                /* object zone */
     );
 
-    /* inserting subject 1 */
+    /* adding subject 1 */
 
     link_words_ahead ( 2, segment_1, new_word ( word_b ) );
     segment_1 = word_b;
@@ -885,7 +867,7 @@ void insert_21 ( void )
         segment_4                           /* object zone */
     );
 
-    /* inserting subject 2 */
+    /* adding subject 2 */
 
     link_words ( 2, segment_2, new_word ( word_c ) );
 
@@ -896,7 +878,7 @@ void insert_21 ( void )
     new_sentence ( sentence + 1, segment_2, NULL, 0, jump );
 }
 
-void insert_22 ( void )
+void add_22 ( void )
 {
     /* forming complement-object segment 1 */
 
@@ -909,7 +891,7 @@ void insert_22 ( void )
         new_word ( word_40 )                /* object zone */
     );
 
-    /* inserting subject 1 */
+    /* adding subject 1 */
 
     link_words_ahead ( 2, segment_1, new_word ( word_b ) );
     segment_1 = word_b;
@@ -945,7 +927,7 @@ void insert_22 ( void )
         new_word ( word_35 )                /* object zone */
     );
 
-    /* inserting subject 2 */
+    /* adding subject 2 */
 
     link_words ( 2, segment_2, new_word ( word_c ) );
 
@@ -956,7 +938,7 @@ void insert_22 ( void )
     new_sentence ( sentence + 1, segment_2, NULL, 0, jump );
 }
 
-void insert_23 ( void )
+void add_23 ( void )
 {
     /* forming complement-object segment 1, 3 */
 
@@ -977,7 +959,7 @@ void insert_23 ( void )
         new_word ( word_35 )                /* object zone */
     );
 
-    /* inserting subject 1 */
+    /* adding subject 1 */
 
     link_words_ahead ( 2, segment_1, new_word ( word_b ) );
     segment_1 = word_b;
@@ -1005,7 +987,7 @@ void insert_23 ( void )
         word_null                           /* object zone */
     );
 
-    /* inserting subject 2 */
+    /* adding subject 2 */
 
     link_words ( 2, segment_2, new_word ( word_c ) );
 
@@ -1016,7 +998,7 @@ void insert_23 ( void )
     new_sentence ( sentence + 1, segment_2, NULL, 0, jump );
 }
 
-void insert_24 ( void )
+void add_24 ( void )
 {
     /* forming complement-object segment 1, 3 */
 
@@ -1037,7 +1019,7 @@ void insert_24 ( void )
         new_word ( word_35 )                /* object zone */
     );
 
-    /* inserting subject 1 */
+    /* adding subject 1 */
 
     link_words_ahead ( 2, segment_1, new_word ( word_b ) );
     segment_1 = word_b;
@@ -1064,7 +1046,7 @@ void insert_24 ( void )
         word_null                           /* object zone */
     );
 
-    /* inserting subject 2 */
+    /* adding subject 2 */
 
     link_words ( 2, segment_2, new_word ( word_c ) );
 
@@ -1075,7 +1057,7 @@ void insert_24 ( void )
     new_sentence ( sentence + 1, segment_2, NULL, 0, jump );
 }
 
-void insert_25 ( void )
+void add_25 ( void )
 {
     /* forming a complement-object segment */
 
@@ -1096,7 +1078,7 @@ void insert_25 ( void )
     new_sentence ( sentence, segment_1, word_42, 0, jump );
 }
 
-void insert_26 ( void )
+void add_26 ( void )
 {
     /* forming a complement-object segment */
 
@@ -1110,7 +1092,7 @@ void insert_26 ( void )
         new_word ( word_42 )                /* object zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
 
@@ -1121,7 +1103,7 @@ void insert_26 ( void )
     new_sentence ( sentence, segment_1, word_42, 0, jump );
 }
 
-void insert_27 ( void )
+void add_27 ( void )
 {
     /* forming a complement-object segment */
 
@@ -1134,7 +1116,7 @@ void insert_27 ( void )
         new_word ( word_42 )                /* complement zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
 
@@ -1145,7 +1127,7 @@ void insert_27 ( void )
     new_sentence ( sentence, segment_1, word_42, 0, jump );
 }
 
-void insert_28 ( void )
+void add_28 ( void )
 {
     /* forming complement-object segments */
 
@@ -1166,7 +1148,7 @@ void insert_28 ( void )
         segment_2                           /* object zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
 
@@ -1177,7 +1159,7 @@ void insert_28 ( void )
     new_sentence ( sentence, segment_1, word_42, 0, jump );
 }
 
-void insert_29 ( void )
+void add_29 ( void )
 {
     /* forming complement-object segments */
 
@@ -1199,7 +1181,7 @@ void insert_29 ( void )
         new_word ( word_35 )                /* object zone */
     );
 
-    /* inserting a subject */
+    /* adding a subject */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
 
@@ -1210,7 +1192,7 @@ void insert_29 ( void )
     new_sentence ( sentence, segment_1, NULL, 0, jump );
 }
 
-void insert_30 ( void )
+void add_30 ( void )
 {
     /* forming complement-object segments */
 
@@ -1241,7 +1223,7 @@ void insert_30 ( void )
         word_0                              /* complement zone */
     );
 
-    /* inserting subjects */
+    /* adding subjects */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
     link_words_ahead ( 2, segment_3, new_word ( word_c ) );
@@ -1254,7 +1236,7 @@ void insert_30 ( void )
     new_sentence ( sentence, segment_1, NULL, 0, jump );
 }
 
-void insert_31 ( void )
+void add_31 ( void )
 {
     /* forming complement-object segments */
 
@@ -1299,7 +1281,7 @@ void insert_31 ( void )
         segment_5                           /* complement zone */
     );
 
-    /* inserting subjects */
+    /* adding subjects */
 
     link_words ( 2, segment_1, new_word ( word_b ) );
     link_words_ahead ( 2, segment_3, new_word ( word_b + 1 ) );

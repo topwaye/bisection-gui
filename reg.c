@@ -19,36 +19,31 @@
  *
  * negation flips a value by marking the value as false with a negation marker to turn the value into its opposite meaning.
  *
+ * note: 'do' and 'be' have the same meaning of 'merge', and their negative forms mean 'not merge'!
  * note: in English, there are only 2 predicates, 'do' and 'be', which have already degenerated into break syllables, so we no longer
  *       use the predicate concept. instead, we use the complement concept.
- * note: the structure for a negative sentence is 'NOT ( subject * complement )', where 'NOT' is a break syllable version of 'not',
- *       that is, both 'don't' and 'aren't' are equivalent to 'NOT'!
+ * note: the structure for a negative sentence is 'subject NOT', where 'NOT' is a break syllable version of 'not', that is,
+ *       both 'don't' and 'aren't' are equivalent to 'NOT'.
  *
  * in ancient times, there were no subjects, only complement-object phrases. in modern times, when constructing a sentence, we need
- * to insert a subject into these complement-object phrases.
+ * to add a subject to these complement-object phrases.
  *
  * the language formula for English is as follows:
  *
- *                   +-----------+
- *            +      |     O     |
- *     +      S      +-----------+
- *     C  =>  C  =>  |     +     |
- *     O      O      +-----+-----+
- *                   |  S  |  C  |
- *                   +-----+-----+
+ *            S
+ *     +      +                  +          +S |
+ *     C  =>  C  =>  S+C(O)  =>  SC(O)  =>   C | O
+ *     O      O
+ *
  *
  * the language formula extension for English is as follows:
  *
- *            +
- *     +      S      +-----------+
- *     +      +      |     O     |
- *     +      +      +-----------+
- *     C  =>  C  =>  |     +     |
- *     O      O      +-----+-----+
- *                   |     |  +  |
- *                   |     |  +  |
- *                   |  S  |  C  |
- *                   +-----+-----+
+ *            S
+ *     +      +
+ *     +      +        +          +
+ *     +      +        +         ++          +S |
+ *     C  =>  C  =>  S+C(O)  =>  SC(O)  =>  ++C | O
+ *     O      O
  *
  *  +: a break syllable, like 'do' or 'be'.
  *  S: a subject.
@@ -59,52 +54,39 @@
  *
  * 1. who are you ?
  *
- *        #
- *    +++++++++
- *    you * who
+ *             +you |
+ *              who |
  *
  * 2. what do you think you play ?
  *
- *                                   what
- *                                ++++++++++
- *         #           what       you * play
- *    +++++++++++ * ++++++++++ => +++++++++++
- *    you * think   you * play    you * think
+ *             +you |
+ *            think |
+ *              you |
+ *             play | what
  *
  * 3. don't you want me to play with him ?
  *
- *                                             him
- *                                             ++++
- *        me        #     him         me       with
- *    ---------- * ++++ * ++++ => ---------- * ++++
- *    you * want    +     with    you * want    + 
- *                 play                        play
+ *             -you |
+ *             want | me
+ *            +play |
+ *             with | him
  *
  * 4. my love shall in my verse ever live young.
  *
- *                       young                                     young                my + verse
- *    ++++++++++++++++++++++++++++++++++++++++++++ => +++++++++++++++++++++++++++++++ * ++++++++++
- *                    my + verse                      ( my + love ) * ( ever + live )       in
- *    ( my + love ) * ++++++++++ * ( ever + live )
- *                        in
+ *         +my love |
+ +    in | my verse |
+ *        ever live | young
  *
  * 5. would you have been playing cards ?
  *
- *        cards
- *    +++++++++++++
- *             +
- *             +
- *    you * playing
+ *             +you |
+ *        ++playing | cards
  *
  * 6. don't be bad.
  *
- *          #
- *    -------------
- *               +
- *    [ you ] * bad
+ *           -[you] |
+ *             +bad |
  *
- * note: English is multiplication and division. ( the positive and negative signs are transferable in multiplication, while division is
- *       viewed from a Y-axis perspective rather than an X-axis perspective! )
  * note: all the thinking in our brains is just mathematical permutations and combinations.
  *
  * https://github.com/topwaye/bisection-gui
@@ -116,31 +98,31 @@
 
 #define FUNCS_PER_ROW           32
 
-typedef void ( * insert_t ) ( void );
+typedef void ( * add_t ) ( void );
 
-const insert_t insert_func [ ] [ FUNCS_PER_ROW ] =
+const add_t add_func [ ] [ FUNCS_PER_ROW ] =
 {
     {
-        insert_1, insert_2, insert_3, insert_4, insert_5, insert_6, insert_7, insert_8, insert_9, insert_10,
-        insert_11, insert_12, insert_13, insert_14, insert_15, insert_16, insert_17, insert_18, insert_19, insert_20,
-        insert_21, insert_22, insert_23, insert_24, insert_25, insert_26, insert_27, insert_28, insert_29, insert_30,
-        insert_31
+        add_1, add_2, add_3, add_4, add_5, add_6, add_7, add_8, add_9, add_10,
+        add_11, add_12, add_13, add_14, add_15, add_16, add_17, add_18, add_19, add_20,
+        add_21, add_22, add_23, add_24, add_25, add_26, add_27, add_28, add_29, add_30,
+        add_31
     },
     {
-        insert_32, insert_33, insert_34, insert_35, insert_36, insert_37, insert_38, insert_39, insert_40, insert_41
+        add_32, add_33, add_34, add_35, add_36, add_37, add_38, add_39, add_40, add_41
     },
     {
-        insert_42, insert_43, insert_44, insert_45, insert_46, insert_47, insert_48, insert_49, insert_50, insert_51
+        add_42, add_43, add_44, add_45, add_46, add_47, add_48, add_49, add_50, add_51
     },
     {
-        insert_52, insert_53, insert_54, insert_55, insert_56, insert_57, insert_58, insert_59, insert_60, insert_61
+        add_52, add_53, add_54, add_55, add_56, add_57, add_58, add_59, add_60, add_61
     },
     {
-        insert_62, insert_63
+        add_62, add_63
     }
 };
 
-const int row_count = sizeof ( insert_func ) / sizeof ( insert_func [ 0 ] );
+const int row_count = sizeof ( add_func ) / sizeof ( add_func [ 0 ] );
 
 int get_func_group_count ( void )
 {
@@ -149,12 +131,12 @@ int get_func_group_count ( void )
 
 int run ( int group )
 {
-    const insert_t * pp;
+    const add_t * pp;
 
     if ( group < 0 || group >= row_count )
         return -1;
 
-    pp = * ( insert_func + group );
+    pp = * ( add_func + group );
     while ( * pp )
         ( * pp ++ ) ( );
 
