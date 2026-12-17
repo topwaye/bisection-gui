@@ -35,7 +35,6 @@
  *     C  =>  C  =>  S+C(O)  =>  SC(O)  =>   C | O
  *     O      O
  *
- *
  * the language formula extension for English is as follows:
  *
  *            S
