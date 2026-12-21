@@ -44,7 +44,7 @@
  *     C  =>  C  =>  S+C(O)  =>  SC(O)  =>  ++C | O
  *     O      O
  *
- *  +: a break syllable, like 'do' or 'be'.
+ *  +: a break syllable, like 'do' or 'be', INVISIBLE in our brains.
  *  S: a subject.
  *  C: a complement, which can be a verb, preposition, adjective, or noun, overlaid with break syllables.
  *  O: an object.
@@ -186,7 +186,7 @@ static void print_banner ( int group )
     console_printf ( "   +S |\n" );
     console_printf ( "    C | O\n" );
     console_printf ( "\n" );
-    console_printf ( " +: a break syllable, like 'do' or 'be'.\n" );
+    console_printf ( " +: a break syllable, like 'do' or 'be', INVISIBLE in our brains.\n" );
     console_printf ( " S: a subject.\n" );
     console_printf ( " C: a complement, which can be a verb, preposition, adjective, or noun, overlaid with break syllables.\n" );
     console_printf ( " O: an object.\n" );

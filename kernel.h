@@ -44,7 +44,7 @@
  *     C  =>  C  =>  S+C(O)  =>  SC(O)  =>  ++C | O
  *     O      O
  *
- *  +: a break syllable, like 'do' or 'be'.
+ *  +: a break syllable, like 'do' or 'be', INVISIBLE in our brains.
  *  S: a subject.
  *  C: a complement, which can be a verb, preposition, adjective, or noun, overlaid with break syllables.
  *  O: an object.
