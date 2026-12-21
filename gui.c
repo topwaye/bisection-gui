@@ -1526,7 +1526,7 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                     scrollbar.track.bottom - scrollbar.track.top,
                     scrollbar.thumb.bottom - scrollbar.thumb.top, scrollbar.maximum );
                 SetCursor ( LoadCursorW ( NULL, IDC_ARROW ) );
-                InvalidateRect ( window, NULL, FALSE );
+                InvalidateRect ( window, & layout.list_viewport, FALSE );
                 return 0;
             }
 
@@ -1565,7 +1565,7 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                         track_extent, thumb_extent, scrollbars.maximum_y );
                 }
                 SetCursor ( LoadCursorW ( NULL, IDC_ARROW ) );
-                InvalidateRect ( window, NULL, FALSE );
+                InvalidateRect ( window, & layout.graph_viewport, FALSE );
                 return 0;
             }
 
@@ -1654,7 +1654,7 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                                        ? -viewport_height : viewport_height;
                         list_scroll = clamp ( list_scroll, 0, scrollbar.maximum );
                     }
-                    InvalidateRect ( window, NULL, FALSE );
+                    InvalidateRect ( window, & layout.list_viewport, FALSE );
                     return 0;
                 }
             }
@@ -1680,7 +1680,7 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                                           ? -( scrollbars.viewport.right - scrollbars.viewport.left )
                                           : scrollbars.viewport.right - scrollbars.viewport.left;
                     graph_scroll_x = clamp ( graph_scroll_x, 0, scrollbars.maximum_x );
-                    InvalidateRect ( window, NULL, FALSE );
+                    InvalidateRect ( window, & layout.graph_viewport, FALSE );
                     return 0;
                 }
                 if ( scrollbars.vertical && PtInRect ( & scrollbars.vertical_track, point ) )
@@ -1697,7 +1697,7 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                                           ? -( scrollbars.viewport.bottom - scrollbars.viewport.top )
                                           : scrollbars.viewport.bottom - scrollbars.viewport.top;
                     graph_scroll_y = clamp ( graph_scroll_y, 0, scrollbars.maximum_y );
-                    InvalidateRect ( window, NULL, FALSE );
+                    InvalidateRect ( window, & layout.graph_viewport, FALSE );
                     return 0;
                 }
             }
@@ -1807,9 +1807,14 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             if ( ( wparam == VK_LEFT || wparam == VK_RIGHT ) &&
                  ( GetKeyState ( VK_SHIFT ) & 0x8000 ) )
             {
+                RECT client;
+                struct gui_layout layout;
+
                 scroll_graph_by ( window, 1,
                                   wparam == VK_RIGHT ? scale_ui ( 72 ) : -scale_ui ( 72 ) );
-                InvalidateRect ( window, NULL, FALSE );
+                GetClientRect ( window, & client );
+                get_layout ( & client, & layout );
+                InvalidateRect ( window, & layout.graph_viewport, FALSE );
             }
             else if ( wparam == VK_LEFT || wparam == VK_RIGHT )
             {
