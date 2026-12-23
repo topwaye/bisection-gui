@@ -18,7 +18,7 @@ would you have been playing cards at home
 what do you think you play at home  
 you aren't at home  
 not bad  
-don't be bad  
+don't (you) be bad  
 my love shan't in my verse ever live young  
 are you singing or are you dancing  
 who is he  
