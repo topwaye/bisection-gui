@@ -203,6 +203,7 @@ struct list_scrollbar
 
 static struct sentence_item sentence_items [ MAX_GROUPS ] [ MAX_SENTENCES ];
 static int sentence_counts [ MAX_GROUPS ];
+static int collected_groups [ MAX_GROUPS ];
 static int active_group;
 static int selected_sentence;
 static int list_scroll;
@@ -1353,6 +1354,13 @@ static void collect_group ( int group )
         sentence_counts [ group ] = 0;
     set_sentence_observer ( NULL );
     set_print_sink ( NULL );
+    collected_groups [ group ] = 1;
+}
+
+static void ensure_group_collected ( int group )
+{
+    if ( group >= 0 && group < group_count ( ) && ! collected_groups [ group ] )
+        collect_group ( group );
 }
 
 static void set_ui_dpi ( UINT dpi )
@@ -1706,6 +1714,7 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             if ( group >= 0 )
             {
                 active_group = group;
+                ensure_group_collected ( active_group );
                 reset_selection_view ( );
                 InvalidateRect ( window, NULL, FALSE );
                 return 0;
@@ -1823,6 +1832,7 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                 if ( group >= 0 && group < group_count ( ) )
                 {
                     active_group = group;
+                    ensure_group_collected ( active_group );
                     reset_selection_view ( );
                     InvalidateRect ( window, NULL, FALSE );
                 }
@@ -1856,6 +1866,9 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             return 0;
 
         case WM_DESTROY:
+            capturing_item = NULL;
+            set_sentence_observer ( NULL );
+            set_print_sink ( NULL );
             destroy_back_buffer ( );
             destroy_fonts ( );
             PostQuitMessage ( 0 );
@@ -1869,7 +1882,6 @@ int launch_gui ( void )
 {
     WNDCLASSA window_class;
     MSG message;
-    int group;
     BOOL message_result;
     UINT initial_dpi;
 
@@ -1892,8 +1904,8 @@ int launch_gui ( void )
         return 1;
     }
 
-    for ( group = 0; group < group_count ( ); group ++ )
-        collect_group ( group );
+    memset ( collected_groups, 0, sizeof ( collected_groups ) );
+    ensure_group_collected ( 0 );
 
     main_window = CreateWindowExA ( 0, WINDOW_CLASS_NAME, "Bisection - sentence structure explorer",
                                     WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
