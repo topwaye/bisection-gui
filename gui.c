@@ -483,7 +483,7 @@ static int scroll_position_from_drag ( int initial_position, int coordinate_delt
     if ( travel <= 0 )
         return initial_position;
 
-    return clamp ( initial_position + coordinate_delta * maximum / travel, 0, maximum );
+    return clamp ( initial_position + MulDiv ( coordinate_delta, maximum, travel ), 0, maximum );
 }
 
 static void scroll_graph_by ( HWND window, int horizontal, int amount )
@@ -797,10 +797,11 @@ static void draw_scrollbar ( HDC dc, const RECT * track, const RECT * thumb )
 
 static void draw_text ( HDC dc, const char * text, RECT rect, COLORREF color, HFONT font, UINT flags )
 {
-    HFONT previous = ( HFONT ) SelectObject ( dc, font );
+    HFONT previous = font ? ( HFONT ) SelectObject ( dc, font ) : NULL;
     set_color ( dc, color );
     DrawTextA ( dc, text, -1, & rect, flags );
-    SelectObject ( dc, previous );
+    if ( previous && previous != ( HFONT ) HGDI_ERROR )
+        SelectObject ( dc, previous );
 }
 
 static void draw_line ( HDC dc, int x1, int y1, int x2, int y2, COLORREF color, int width )
@@ -1876,6 +1877,7 @@ int launch_gui ( void )
     initial_dpi = GetDpiForSystem ( );
     if ( ! initial_dpi )
         initial_dpi = 96;
+    ui_dpi = initial_dpi;
 
     memset ( & window_class, 0, sizeof ( window_class ) );
     window_class.lpfnWndProc = window_proc;
