@@ -244,6 +244,7 @@ static int scale_ui ( int value )
 }
 
 static int clamp ( int value, int minimum, int maximum );
+static void destroy_back_buffer ( void );
 
 static int get_list_scroll_limit ( int viewport_height )
 {
@@ -737,6 +738,13 @@ static void append_text ( char * target, size_t capacity, const char * text )
 
     memcpy ( target + used, text, copy_length );
     target [ used + copy_length ] = '\0';
+
+    if ( copy_length >= 3 && capturing_item && capturing_item -> overflow )
+    {
+        target [ used + copy_length - 3 ] = '.';
+        target [ used + copy_length - 2 ] = '.';
+        target [ used + copy_length - 1 ] = '.';
+    }
 }
 
 static void capture_output ( const char * text )
@@ -1379,6 +1387,7 @@ static void set_ui_dpi ( UINT dpi )
         graph_scroll_y = MulDiv ( graph_scroll_y, dpi, ui_dpi );
     }
     ui_dpi = dpi;
+    destroy_back_buffer ( );
     destroy_fonts ( );
     create_fonts ( );
 }
