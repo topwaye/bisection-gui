@@ -19,7 +19,11 @@
  *
  * negation flips a value by marking the value as false with a negation marker to turn the value into its opposite meaning.
  *
- * note: 'do' and 'be' have the same meaning of 'merge', and their negative forms mean 'not merge'!
+ * both 'do' and 'be' mean 'to merge', and their negatives mean 'not to merge'. in language logic, 'to merge' happens automatically,
+ * no matter whether 'do' and 'be' are used. 'not to merge' has to be explicitly indicated using the negative forms of 'do' and 'be'.
+ *
+ * note: the negatives of 'do' and 'be' only negate themselves, while 'will', 'have', and 'can' have their own meanings, and their
+ *       negative forms only negate themselves as well.
  * note: in English, there are only 2 predicates, 'do' and 'be', which have already degenerated into break syllables, so we no longer
  *       use the predicate concept. instead, we use the complement concept.
  * note: the structure for a negative sentence is 'subject NOT', where 'NOT' is a break syllable version of 'not', that is,
@@ -191,7 +195,7 @@ static void print_banner ( int group )
     console_printf ( " C: a complement, which can be a verb, preposition, adjective, or noun, overlaid with break syllables.\n" );
     console_printf ( " O: an object.\n" );
     console_printf ( "\n" );
-    console_printf ( "copyright (C) 2026.12.17 TOP WAYE topwaye@hotmail.com\n" );
+    console_printf ( "copyright (C) 2026.12.24 TOP WAYE topwaye@hotmail.com\n" );
     console_printf ( "***********************************************************************************************************************\n" );
 }
 
