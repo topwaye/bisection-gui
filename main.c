@@ -78,7 +78,8 @@
  *
  *         +my love |
  *               in | my verse
- *        ever live | young
+ *        ever live |
+ *            young |
  *
  * 5. would you have been playing cards ?
  *
@@ -195,7 +196,7 @@ static void print_banner ( int group )
     console_printf ( " C: a complement, which can be a verb, preposition, adjective, or noun, overlaid with break syllables.\n" );
     console_printf ( " O: an object.\n" );
     console_printf ( "\n" );
-    console_printf ( "copyright (C) 2026.12.24 TOP WAYE topwaye@hotmail.com\n" );
+    console_printf ( "copyright (C) 2026.12.25 TOP WAYE topwaye@hotmail.com\n" );
     console_printf ( "***********************************************************************************************************************\n" );
 }
 

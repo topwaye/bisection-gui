@@ -78,7 +78,8 @@
  *
  *         +my love |
  *               in | my verse
- *        ever live | young
+ *        ever live |
+ *            young |
  *
  * 5. would you have been playing cards ?
  *
