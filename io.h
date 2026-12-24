@@ -77,7 +77,7 @@
  * 4. my love shall in my verse ever live young.
  *
  *         +my love |
- +    in | my verse |
+ *               in | my verse
  *        ever live | young
  *
  * 5. would you have been playing cards ?
