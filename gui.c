@@ -1892,8 +1892,15 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             capturing_item = NULL;
             set_sentence_observer ( NULL );
             set_print_sink ( NULL );
+            if ( list_scrollbar_drag || graph_scrollbar_drag != GRAPH_SCROLLBAR_NONE )
+            {
+                list_scrollbar_drag = 0;
+                graph_scrollbar_drag = GRAPH_SCROLLBAR_NONE;
+                ReleaseCapture ( );
+            }
             destroy_back_buffer ( );
             destroy_fonts ( );
+            main_window = NULL;
             PostQuitMessage ( 0 );
             return 0;
     }
@@ -1937,6 +1944,7 @@ int launch_gui ( void )
     if ( ! main_window )
     {
         MessageBoxA ( NULL, "Unable to create the Bisection window.", "Bisection", MB_OK | MB_ICONERROR );
+        UnregisterClassA ( WINDOW_CLASS_NAME, window_class.hInstance );
         return 1;
     }
 
@@ -1952,6 +1960,8 @@ int launch_gui ( void )
     if ( message_result == -1 )
     {
         MessageBoxA ( NULL, "The Bisection window message loop failed.", "Bisection", MB_OK | MB_ICONERROR );
+        if ( main_window )
+            DestroyWindow ( main_window );
         UnregisterClassA ( WINDOW_CLASS_NAME, window_class.hInstance );
         return 1;
     }
