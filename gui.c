@@ -287,6 +287,12 @@ static void get_layout ( const RECT * client, struct gui_layout * layout )
     layout -> graph_viewport.bottom = layout -> right_panel.bottom - scale_ui ( 14 );
 }
 
+static void get_window_layout ( HWND window, RECT * client, struct gui_layout * layout )
+{
+    GetClientRect ( window, client );
+    get_layout ( client, layout );
+}
+
 static int clamp ( int value, int minimum, int maximum )
 {
     if ( maximum < minimum )
@@ -321,17 +327,23 @@ static void get_graph_scroll_limits ( const struct sentence_item * item, const R
     if ( * maximum_y < 0 ) * maximum_y = 0;
 }
 
-static void set_graph_scrollbar_thumb ( const RECT * track, int vertical, int viewport_extent,
-                                       int maximum_scroll, int position, RECT * thumb )
+static void set_scrollbar_thumb ( const RECT * track, int vertical, int viewport_extent,
+                                 int maximum_scroll, int position, RECT * thumb )
 {
     int track_extent = vertical ? track -> bottom - track -> top : track -> right - track -> left;
-    int thumb_extent = track_extent * viewport_extent / ( viewport_extent + maximum_scroll );
+    int thumb_extent;
     int thumb_minimum = scale_ui ( 24 );
     int thumb_offset;
 
+    if ( track_extent <= 0 || viewport_extent <= 0 || maximum_scroll <= 0 )
+    {
+        * thumb = * track;
+        return;
+    }
+
+    thumb_extent = track_extent * viewport_extent / ( viewport_extent + maximum_scroll );
     thumb_extent = clamp ( thumb_extent, thumb_minimum, track_extent );
-    thumb_offset = maximum_scroll ?
-                   ( track_extent - thumb_extent ) * position / maximum_scroll : 0;
+    thumb_offset = ( track_extent - thumb_extent ) * position / maximum_scroll;
 
     if ( vertical )
     {
@@ -399,9 +411,9 @@ static void get_graph_scrollbars ( const struct sentence_item * item, const RECT
         scrollbars -> horizontal_track.top = scrollbars -> viewport.bottom;
         scrollbars -> horizontal_track.right = scrollbars -> viewport.right;
         scrollbars -> horizontal_track.bottom = bounds -> bottom;
-        set_graph_scrollbar_thumb ( & scrollbars -> horizontal_track, 0, viewport_extent,
-                                    scrollbars -> maximum_x, graph_scroll_x,
-                                    & scrollbars -> horizontal_thumb );
+        set_scrollbar_thumb ( & scrollbars -> horizontal_track, 0, viewport_extent,
+                              scrollbars -> maximum_x, graph_scroll_x,
+                              & scrollbars -> horizontal_thumb );
     }
     if ( scrollbars -> vertical )
     {
@@ -410,9 +422,9 @@ static void get_graph_scrollbars ( const struct sentence_item * item, const RECT
         scrollbars -> vertical_track.top = scrollbars -> viewport.top;
         scrollbars -> vertical_track.right = bounds -> right;
         scrollbars -> vertical_track.bottom = scrollbars -> viewport.bottom;
-        set_graph_scrollbar_thumb ( & scrollbars -> vertical_track, 1, viewport_extent,
-                                    scrollbars -> maximum_y, graph_scroll_y,
-                                    & scrollbars -> vertical_thumb );
+        set_scrollbar_thumb ( & scrollbars -> vertical_track, 1, viewport_extent,
+                              scrollbars -> maximum_y, graph_scroll_y,
+                              & scrollbars -> vertical_thumb );
     }
 }
 
@@ -425,8 +437,7 @@ static void clamp_scroll_positions ( HWND window )
     int list_scroll_limit;
     const struct sentence_item * item = NULL;
 
-    GetClientRect ( window, & client );
-    get_layout ( & client, & layout );
+    get_window_layout ( window, & client, & layout );
     viewport_height = layout.list_viewport.bottom - layout.list_viewport.top;
     list_scroll_limit = get_list_scroll_limit ( viewport_height );
     list_scroll = clamp ( list_scroll, 0, list_scroll_limit );
@@ -466,8 +477,7 @@ static void ensure_selected_sentence_visible ( HWND window )
     if ( ! sentence_counts [ active_group ] )
         return;
 
-    GetClientRect ( window, & client );
-    get_layout ( & client, & layout );
+    get_window_layout ( window, & client, & layout );
     viewport_height = layout.list_viewport.bottom - layout.list_viewport.top;
     item_top = scale_ui ( LIST_TOP ) - list_scroll +
                selected_sentence * scale_ui ( CARD_STRIDE );
@@ -492,21 +502,85 @@ static int scroll_position_from_drag ( int initial_position, int coordinate_delt
     return clamp ( initial_position + MulDiv ( coordinate_delta, maximum, travel ), 0, maximum );
 }
 
-static void scroll_graph_by ( HWND window, int horizontal, int amount )
+static int handle_graph_scrollbar_click ( HWND window, const struct graph_scrollbars * scrollbars,
+                                         int horizontal, POINT point )
+{
+    const RECT * track = horizontal ? & scrollbars -> horizontal_track : & scrollbars -> vertical_track;
+    const RECT * thumb = horizontal ? & scrollbars -> horizontal_thumb : & scrollbars -> vertical_thumb;
+    int coordinate = horizontal ? point.x : point.y;
+    int scroll_position = horizontal ? graph_scroll_x : graph_scroll_y;
+    int maximum = horizontal ? scrollbars -> maximum_x : scrollbars -> maximum_y;
+
+    if ( ! PtInRect ( track, point ) )
+        return 0;
+
+    if ( PtInRect ( thumb, point ) )
+    {
+        graph_scrollbar_drag = horizontal ? GRAPH_SCROLLBAR_HORIZONTAL : GRAPH_SCROLLBAR_VERTICAL;
+        graph_scrollbar_drag_origin = coordinate;
+        graph_scrollbar_drag_position = scroll_position;
+        SetCapture ( window );
+    }
+    else
+    {
+        int viewport_extent = horizontal
+            ? scrollbars -> viewport.right - scrollbars -> viewport.left
+            : scrollbars -> viewport.bottom - scrollbars -> viewport.top;
+        int thumb_start = horizontal ? thumb -> left : thumb -> top;
+
+        scroll_position += coordinate < thumb_start ? -viewport_extent : viewport_extent;
+        scroll_position = clamp ( scroll_position, 0, maximum );
+        if ( horizontal )
+            graph_scroll_x = scroll_position;
+        else
+            graph_scroll_y = scroll_position;
+    }
+
+    return 1;
+}
+
+static void update_graph_scrollbar_drag ( const struct graph_scrollbars * scrollbars,
+                                         int coordinate )
+{
+    int horizontal = graph_scrollbar_drag == GRAPH_SCROLLBAR_HORIZONTAL;
+    const RECT * track = horizontal ? & scrollbars -> horizontal_track : & scrollbars -> vertical_track;
+    const RECT * thumb = horizontal ? & scrollbars -> horizontal_thumb : & scrollbars -> vertical_thumb;
+    int track_extent = horizontal ? track -> right - track -> left : track -> bottom - track -> top;
+    int thumb_extent = horizontal ? thumb -> right - thumb -> left : thumb -> bottom - thumb -> top;
+    int maximum = horizontal ? scrollbars -> maximum_x : scrollbars -> maximum_y;
+    int position = scroll_position_from_drag ( graph_scrollbar_drag_position,
+                                               coordinate - graph_scrollbar_drag_origin,
+                                               track_extent, thumb_extent, maximum );
+
+    if ( horizontal )
+        graph_scroll_x = position;
+    else
+        graph_scroll_y = position;
+}
+
+static int scroll_graph_by ( HWND window, int horizontal, int amount )
 {
     RECT client;
     struct gui_layout layout;
     struct graph_scrollbars scrollbars;
+    int previous_position;
     const struct sentence_item * item = sentence_counts [ active_group ]
         ? & sentence_items [ active_group ] [ selected_sentence ] : NULL;
 
-    GetClientRect ( window, & client );
-    get_layout ( & client, & layout );
+    get_window_layout ( window, & client, & layout );
     get_graph_scrollbars ( item, & layout.graph_viewport, & scrollbars );
     if ( horizontal )
+    {
+        previous_position = graph_scroll_x;
         graph_scroll_x = clamp ( graph_scroll_x + amount, 0, scrollbars.maximum_x );
+        return graph_scroll_x != previous_position;
+    }
     else
+    {
+        previous_position = graph_scroll_y;
         graph_scroll_y = clamp ( graph_scroll_y + amount, 0, scrollbars.maximum_y );
+        return graph_scroll_y != previous_position;
+    }
 }
 
 static int find_node ( const struct sentence_item * item, const struct en_word * source )
@@ -541,19 +615,8 @@ static void get_list_scrollbar ( const RECT * panel, const RECT * viewport,
     scrollbar -> track.right = panel -> right;
     scrollbar -> track.bottom = viewport -> bottom;
     scrollbar -> maximum = get_list_scroll_limit ( viewport_height );
-    scrollbar -> thumb = scrollbar -> track;
-
-    if ( scrollbar -> maximum )
-    {
-        int content_height = viewport_height + scrollbar -> maximum;
-        int thumb_height = clamp ( viewport_height * viewport_height / content_height,
-                                   scale_ui ( 24 ), viewport_height );
-        int thumb_top = scrollbar -> track.top +
-                        ( viewport_height - thumb_height ) * list_scroll / scrollbar -> maximum;
-
-        scrollbar -> thumb.top = thumb_top;
-        scrollbar -> thumb.bottom = thumb_top + thumb_height;
-    }
+    set_scrollbar_thumb ( & scrollbar -> track, 1, viewport_height, scrollbar -> maximum,
+                          list_scroll, & scrollbar -> thumb );
 }
 
 static int group_count ( void )
@@ -981,8 +1044,7 @@ static void invalidate_sentence_card ( HWND window, int sentence )
     if ( sentence < 0 || sentence >= sentence_counts [ active_group ] )
         return;
 
-    GetClientRect ( window, & client );
-    get_layout ( & client, & layout );
+    get_window_layout ( window, & client, & layout );
     rect.left = layout.left_panel.left + scale_ui ( 14 );
     rect.top = scale_ui ( LIST_TOP ) - list_scroll +
                sentence * scale_ui ( CARD_STRIDE );
@@ -1230,6 +1292,10 @@ static void draw_interface ( HDC dc, const RECT * client )
 {
     int width = client -> right - client -> left;
     struct gui_layout layout;
+    RECT update_rect;
+    RECT intersection;
+    RECT graph_area;
+    int has_update_rect;
     RECT background = { 0, 0, width, client -> bottom - client -> top };
     RECT sentence_rect;
     char count_text [ 80 ];
@@ -1243,6 +1309,11 @@ static void draw_interface ( HDC dc, const RECT * client )
     int i;
 
     get_layout ( client, & layout );
+    has_update_rect = GetClipBox ( dc, & update_rect ) != ERROR;
+    graph_area.left = layout.right_panel.left + scale_ui ( 14 );
+    graph_area.top = scale_ui ( GRAPH_TOP );
+    graph_area.right = layout.right_panel.right;
+    graph_area.bottom = layout.right_panel.bottom;
 
     fill_rect ( dc, & background, RGB ( 15, 23, 42 ) );
     draw_text ( dc, "BISECTION", ( RECT ) { scale_ui ( 26 ), scale_ui ( 16 ), scale_ui ( 420 ), scale_ui ( 52 ) },
@@ -1255,7 +1326,8 @@ static void draw_interface ( HDC dc, const RECT * client )
 
     fill_rect ( dc, & layout.left_panel, RGB ( 17, 26, 45 ) );
     fill_rect ( dc, & layout.right_panel, RGB ( 17, 26, 45 ) );
-    draw_sentence_list ( dc, layout.left_panel, layout.left_panel.right - layout.left_panel.left );
+    if ( ! has_update_rect || IntersectRect ( & intersection, & update_rect, & layout.left_panel ) )
+        draw_sentence_list ( dc, layout.left_panel, layout.left_panel.right - layout.left_panel.left );
 
     draw_text ( dc, "Sentence structure", ( RECT ) { layout.right_panel.left + scale_ui ( 16 ), scale_ui ( PANEL_TOP + 16 ), width - scale_ui ( 38 ), scale_ui ( PANEL_TOP + 42 ) },
                 RGB ( 241, 245, 249 ), body_font, DT_LEFT | DT_VCENTER | DT_SINGLELINE );
@@ -1306,9 +1378,10 @@ static void draw_interface ( HDC dc, const RECT * client )
         sprintf_s ( count_text, sizeof ( count_text ), "%d nodes  /  %d links", item -> node_count, item -> edge_count );
         draw_text ( dc, count_text, ( RECT ) { layout.right_panel.right - scale_ui ( 180 ), scale_ui ( PANEL_TOP + 17 ), layout.right_panel.right - scale_ui ( 16 ), scale_ui ( PANEL_TOP + 42 ) },
                     RGB ( 100, 116, 139 ), small_font, DT_RIGHT | DT_VCENTER | DT_SINGLELINE );
-        draw_graph ( dc, layout.right_panel );
+        if ( ! has_update_rect || IntersectRect ( & intersection, & update_rect, & graph_area ) )
+            draw_graph ( dc, layout.right_panel );
     }
-    else
+    else if ( ! has_update_rect || IntersectRect ( & intersection, & update_rect, & graph_area ) )
     {
         draw_text ( dc, "No structure to display.",
                     ( RECT ) { layout.right_panel.left + scale_ui ( 18 ), scale_ui ( GRAPH_TOP + 18 ), width - scale_ui ( 38 ), scale_ui ( GRAPH_TOP + 60 ) },
@@ -1533,7 +1606,7 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             int group;
             int sentence = -1;
 
-            GetClientRect ( window, & client );
+            get_window_layout ( window, & client, & layout );
             group = group_at_point ( point.x, point.y,
                                     client.right - client.left );
 
@@ -1541,7 +1614,6 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             {
                 struct list_scrollbar scrollbar;
 
-                get_layout ( & client, & layout );
                 get_list_scrollbar ( & layout.left_panel, & layout.list_viewport, & scrollbar );
                 list_scroll = scroll_position_from_drag (
                     list_scrollbar_drag_position, point.y - list_scrollbar_drag_origin,
@@ -1557,45 +1629,18 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                 struct graph_scrollbars scrollbars;
                 const struct sentence_item * item = sentence_counts [ active_group ]
                     ? & sentence_items [ active_group ] [ selected_sentence ] : NULL;
-                int coordinate;
-                int track_extent;
-                int thumb_extent;
 
-                GetClientRect ( window, & client );
-                get_layout ( & client, & layout );
                 get_graph_scrollbars ( item, & layout.graph_viewport, & scrollbars );
-                if ( graph_scrollbar_drag == GRAPH_SCROLLBAR_HORIZONTAL )
-                {
-                    coordinate = point.x;
-                    track_extent = scrollbars.horizontal_track.right -
-                                   scrollbars.horizontal_track.left;
-                    thumb_extent = scrollbars.horizontal_thumb.right -
-                                   scrollbars.horizontal_thumb.left;
-                    graph_scroll_x = scroll_position_from_drag (
-                        graph_scrollbar_drag_position, coordinate - graph_scrollbar_drag_origin,
-                        track_extent, thumb_extent, scrollbars.maximum_x );
-                }
-                else
-                {
-                    coordinate = point.y;
-                    track_extent = scrollbars.vertical_track.bottom -
-                                   scrollbars.vertical_track.top;
-                    thumb_extent = scrollbars.vertical_thumb.bottom -
-                                   scrollbars.vertical_thumb.top;
-                    graph_scroll_y = scroll_position_from_drag (
-                        graph_scrollbar_drag_position, coordinate - graph_scrollbar_drag_origin,
-                        track_extent, thumb_extent, scrollbars.maximum_y );
-                }
+                update_graph_scrollbar_drag ( & scrollbars,
+                                              graph_scrollbar_drag == GRAPH_SCROLLBAR_HORIZONTAL
+                                              ? point.x : point.y );
                 SetCursor ( LoadCursorW ( NULL, IDC_ARROW ) );
                 InvalidateRect ( window, & layout.graph_viewport, FALSE );
                 return 0;
             }
 
             if ( group < 0 )
-            {
-                get_layout ( & client, & layout );
                 sentence = sentence_at_point ( point, & layout );
-            }
             if ( group != hovered_group || sentence != hovered_sentence )
             {
                 invalidate_group_tab ( window, hovered_group );
@@ -1649,8 +1694,7 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             int group;
 
             SetFocus ( window );
-            GetClientRect ( window, & client );
-            get_layout ( & client, & layout );
+            get_window_layout ( window, & client, & layout );
             group = group_at_point ( x, y, client.right - client.left );
             {
                 struct list_scrollbar scrollbar;
@@ -1688,37 +1732,11 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                 POINT point = { x, y };
 
                 get_graph_scrollbars ( item, & layout.graph_viewport, & scrollbars );
-                if ( scrollbars.horizontal && PtInRect ( & scrollbars.horizontal_track, point ) )
+                if ( ( scrollbars.horizontal &&
+                       handle_graph_scrollbar_click ( window, & scrollbars, 1, point ) ) ||
+                     ( scrollbars.vertical &&
+                       handle_graph_scrollbar_click ( window, & scrollbars, 0, point ) ) )
                 {
-                    if ( PtInRect ( & scrollbars.horizontal_thumb, point ) )
-                    {
-                        graph_scrollbar_drag = GRAPH_SCROLLBAR_HORIZONTAL;
-                        graph_scrollbar_drag_origin = x;
-                        graph_scrollbar_drag_position = graph_scroll_x;
-                        SetCapture ( window );
-                    }
-                    else
-                        graph_scroll_x += x < scrollbars.horizontal_thumb.left
-                                          ? -( scrollbars.viewport.right - scrollbars.viewport.left )
-                                          : scrollbars.viewport.right - scrollbars.viewport.left;
-                    graph_scroll_x = clamp ( graph_scroll_x, 0, scrollbars.maximum_x );
-                    InvalidateRect ( window, & layout.graph_viewport, FALSE );
-                    return 0;
-                }
-                if ( scrollbars.vertical && PtInRect ( & scrollbars.vertical_track, point ) )
-                {
-                    if ( PtInRect ( & scrollbars.vertical_thumb, point ) )
-                    {
-                        graph_scrollbar_drag = GRAPH_SCROLLBAR_VERTICAL;
-                        graph_scrollbar_drag_origin = y;
-                        graph_scrollbar_drag_position = graph_scroll_y;
-                        SetCapture ( window );
-                    }
-                    else
-                        graph_scroll_y += y < scrollbars.vertical_thumb.top
-                                          ? -( scrollbars.viewport.bottom - scrollbars.viewport.top )
-                                          : scrollbars.viewport.bottom - scrollbars.viewport.top;
-                    graph_scroll_y = clamp ( graph_scroll_y, 0, scrollbars.maximum_y );
                     InvalidateRect ( window, & layout.graph_viewport, FALSE );
                     return 0;
                 }
@@ -1790,8 +1808,7 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
             point.x = GET_X_LPARAM ( lparam );
             point.y = GET_Y_LPARAM ( lparam );
             ScreenToClient ( window, & point );
-            GetClientRect ( window, & client );
-            get_layout ( & client, & layout );
+            get_window_layout ( window, & client, & layout );
             if ( point.x >= layout.list_viewport.left && point.x < layout.list_viewport.right &&
                  point.y >= layout.list_viewport.top && point.y < layout.list_viewport.bottom )
             {
@@ -1806,21 +1823,12 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                 return 0;
             }
             else if ( point.x >= layout.graph_viewport.left && point.x < layout.graph_viewport.right &&
-                      point.y >= layout.graph_viewport.top && point.y < layout.graph_viewport.bottom &&
-                      ( GetKeyState ( VK_SHIFT ) & 0x8000 ) )
-            {
-                scroll_before = graph_scroll_x;
-                scroll_graph_by ( window, 1, -MulDiv ( delta, scale_ui ( 72 ), WHEEL_DELTA ) );
-                if ( graph_scroll_x != scroll_before )
-                    InvalidateRect ( window, & layout.graph_viewport, FALSE );
-                return 0;
-            }
-            else if ( point.x >= layout.graph_viewport.left && point.x < layout.graph_viewport.right &&
                       point.y >= layout.graph_viewport.top && point.y < layout.graph_viewport.bottom )
             {
-                scroll_before = graph_scroll_y;
-                scroll_graph_by ( window, 0, -MulDiv ( delta, scale_ui ( 72 ), WHEEL_DELTA ) );
-                if ( graph_scroll_y != scroll_before )
+                int horizontal = ( GetKeyState ( VK_SHIFT ) & 0x8000 ) != 0;
+
+                if ( scroll_graph_by ( window, horizontal,
+                                       -MulDiv ( delta, scale_ui ( 72 ), WHEEL_DELTA ) ) )
                     InvalidateRect ( window, & layout.graph_viewport, FALSE );
             }
             return 0;
@@ -1833,11 +1841,12 @@ static LRESULT CALLBACK window_proc ( HWND window, UINT message, WPARAM wparam, 
                 RECT client;
                 struct gui_layout layout;
 
-                scroll_graph_by ( window, 1,
-                                  wparam == VK_RIGHT ? scale_ui ( 72 ) : -scale_ui ( 72 ) );
-                GetClientRect ( window, & client );
-                get_layout ( & client, & layout );
-                InvalidateRect ( window, & layout.graph_viewport, FALSE );
+                if ( scroll_graph_by ( window, 1,
+                                       wparam == VK_RIGHT ? scale_ui ( 72 ) : -scale_ui ( 72 ) ) )
+                {
+                    get_window_layout ( window, & client, & layout );
+                    InvalidateRect ( window, & layout.graph_viewport, FALSE );
+                }
             }
             else if ( wparam == VK_LEFT || wparam == VK_RIGHT )
             {
