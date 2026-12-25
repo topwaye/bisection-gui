@@ -44,7 +44,6 @@ aren't you as tall as he is (tall)
 don't you work as hard as you can (work) (hard)  
 
 Bisection shows how our brains actually think to form sentences
-<img width="600" height="600" alt="English" src="https://github.com/user-attachments/assets/94249871-59f7-42d6-ab99-0585c8c1a724" />
 <img width="600" height="600" alt="English" src="https://github.com/user-attachments/assets/e87903c2-a456-4962-b30f-81799847b333" />
 
 All the thinking in our brains is just mathematical permutations and combinations
