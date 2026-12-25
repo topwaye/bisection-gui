@@ -45,6 +45,7 @@ don't you work as hard as you can (work) (hard)
 
 Bisection shows how our brains actually think to form sentences
 <img width="600" height="600" alt="English" src="https://github.com/user-attachments/assets/2049e27c-6f18-4965-91e2-89d82c0c5b19" />
+<img width="600" height="600" alt="English" src="https://github.com/user-attachments/assets/94249871-59f7-42d6-ab99-0585c8c1a724" />
 
 All the thinking in our brains is just mathematical permutations and combinations
 
